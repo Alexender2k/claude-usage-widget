@@ -2354,6 +2354,8 @@ def run_ui():
                           font=(FONT, 10, "bold"), cursor="hand2")
         donate.pack(anchor="w", padx=10, pady=(7, 0))
         donate.bind("<Button-1>", lambda e: webbrowser.open(KOFI_URL))
+        tk.Label(body_s, text="Designed by Alexandru Draghici", bg=BG_CARD,
+                 fg=FG_DIM, font=(FONT, 8)).pack(anchor="w", padx=10)
 
         tk.Frame(body_s, bg=BG_CARD, height=8).pack()
 

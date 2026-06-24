@@ -22,6 +22,15 @@ if exist "claude_usage_widget.ico" (
     echo [i] claude_usage_widget.ico not found - building without a custom icon.
 )
 
+rem -- copyright + description embedded into the exe (Properties -^> Details) --
+set "VER_ARGS="
+if exist "version_info.txt" (
+    set "VER_ARGS=--version-file version_info.txt"
+    echo [i] version_info.txt found: copyright and description will be embedded.
+) else (
+    echo [i] version_info.txt not found - building without embedded version info.
+)
+
 set "PY=python"
 %PY% --version >nul 2>nul
 if errorlevel 1 (
@@ -46,6 +55,7 @@ if errorlevel 1 (
 echo [3/3] Building the executable (takes ~1 minute)...
 %PY% -m PyInstaller --onefile --noconsole --clean ^
     --name ClaudeUsageWidget ^
+    %VER_ARGS% ^
     --hidden-import tkinter ^
     --exclude-module numpy ^
     %ICON_ARGS% ^
@@ -66,6 +76,8 @@ echo   DONE!  -^>  ClaudeUsageWidget.exe
 echo  ============================================
 echo.
 echo  - Runs on any Windows 10/11, NO Python required.
+echo  - Copyright + description are embedded: right-click the exe -^>
+echo    Properties -^> Details (Company, File description, Copyright).
 echo  - The icon is embedded: you'll see it on the exe file,
 echo    in the taskbar and in Alt+Tab.
 echo  - First run: Windows SmartScreen may warn (unsigned exe):
