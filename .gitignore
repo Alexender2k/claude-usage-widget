@@ -1,0 +1,20 @@
+# Build artifacts
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+
+# Runtime files (created next to the exe/script at run time)
+claude_widget_config.json
+claude_widget_state.json
+
+# Built binaries / packaged archives — publish these via GitHub Releases.
+# (Delete the next two lines if you'd rather commit the exe into the repo.)
+*.exe
+*.rar
+
+# Local / personal (not part of the project)
+.claude/
+TerminalLogs/
+CCL_start_sesion_Claude_Usage.bat

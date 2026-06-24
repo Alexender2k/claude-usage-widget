@@ -1,0 +1,9 @@
+# Normalize text to LF in the repo, but keep Windows batch files CRLF on
+# checkout — cmd.exe mis-parses LF .bat files (the ^ line continuations),
+# which silently breaks build_exe.bat.
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ico binary
+*.png binary
+*.exe binary

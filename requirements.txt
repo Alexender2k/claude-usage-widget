@@ -1,0 +1,7 @@
+# Runtime dependencies (Python 3.10+). tkinter ships with Python on Windows.
+pillow      # mini-widget rendering (antialiased gauge face)
+pystray     # system-tray icon
+psutil      # match sessions to their terminal windows / processes
+
+# Build-only (needed just to produce ClaudeUsageWidget.exe via build_exe.bat):
+pyinstaller
