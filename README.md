@@ -202,4 +202,4 @@ content are never displayed or transmitted.
   `claude_widget_config.json`.
 
 ## License
-MIT — see [LICENSE](LICENSE). © 2026 Alexandru Drăghici.
+GNU GPL v3 — see [LICENSE](LICENSE). © 2026 Alexandru Drăghici.

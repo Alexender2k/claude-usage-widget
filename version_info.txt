@@ -20,7 +20,7 @@ VSVersionInfo(
           StringStruct('FileDescription', 'Claude Usage Widget - floating desktop dashboard for Claude Code usage (Pro/Max): official 5-hour and 7-day windows, terminal sessions, service status and a round desktop mini-widget.'),
           StringStruct('FileVersion', '4.2.0.0'),
           StringStruct('InternalName', 'ClaudeUsageWidget'),
-          StringStruct('LegalCopyright', '(C) 2026 Alexandru Draghici - MIT License'),
+          StringStruct('LegalCopyright', '(C) 2026 Alexandru Draghici - GNU GPLv3'),
           StringStruct('OriginalFilename', 'ClaudeUsageWidget.exe'),
           StringStruct('ProductName', 'Claude Usage Widget'),
           StringStruct('ProductVersion', '4.2.0.0')
