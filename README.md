@@ -1,7 +1,8 @@
 # Claude Usage Widget v4 (Windows)
 
-Floating desktop dashboard showing your Claude Code usage (Pro/Max plan).
 <img width="370" height="655" alt="image" src="https://github.com/user-attachments/assets/728f44d8-f6d8-4e21-b2f3-cc95956dbd91" />
+
+Floating desktop dashboard showing your Claude Code usage (Pro/Max plan).
 
 ## Language
 Six languages: **English, Français, Deutsch, Italiano, Español, Română**.
