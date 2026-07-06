@@ -1841,8 +1841,8 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     if pct5:
         d.arc([cx - rr, cx - rr, cx + rr, cx + rr], -90,
               -90 + 360 * min(pct5, 100) / 100, fill=col, width=w)
-    # inner ring: the 7-DAY fill, in the same color the main window's weekly
-    # progress bar uses (outer ring stays the 5-hour window)
+    # inner ring: the 7-DAY fill (outer ring stays the 5-hour window), same
+    # threshold-driven gradient as the rest of the gauge
     col7 = _grad_color(pct7, lo, hi) if pct7 is not None else dim
     rr2, w2 = big * 0.365, int(big * 0.034)
     d.arc([cx - rr2, cx - rr2, cx + rr2, cx + rr2], 0, 360,

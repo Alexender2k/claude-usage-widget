@@ -26,18 +26,22 @@ If you find this useful, you can support development with a coffee:
   `~/.claude.json`), so you know the numbers are yours. Tokens are never shown.
 - **5-HOUR WINDOW** — the official Anthropic percentage for YOUR account
   (same endpoint as `/usage`), reset time, time left, plus local tokens and
-  burn rate. Card title shows the source: "OFFICIAL ANTHROPIC ✓" or
-  "local estimate (reason)". Official data is fetched at most every 5 min
+  burn rate. Card title shows the source: "OFFICIAL ANTHROPIC ✓",
+  "OFFICIAL ANTHROPIC ✓ · last known" (counting down from the last saved
+  window when the API can't be reached) or "local estimate (reason)". Official data is fetched at most every 5 min
   (Anthropic rate-limits this endpoint).
 - **7-DAY WINDOW** — official weekly percentage + reset, local tokens, cost,
   plus a per-model split row. **Fable** is always shown, best data first:
   the official API bucket when reported (colored like the other usage
-  percentages), otherwise a **local estimate** from your transcripts
-  ("Fable ≈N% of 7-day tokens"), a plain "Fable usage: 0%" only when the
+  percentages), otherwise a **local estimate** from your transcripts over the last
+  7 days ("Fable ≈N% of tokens · <count>"; the token count is dropped when
+  Opus/Sonnet share the row), a plain "Fable usage: 0%" only when the
   API replied and no Fable usage exists anywhere, and "Fable —" when there
   is no data at all. Opus/Sonnet percentages appear when reported.
-- **ACTIVE SESSIONS (TERMINAL)** — every terminal that wrote in the last
-  10 minutes: project, tokens, model, session ID.
+- **ACTIVE SESSIONS (TERMINAL)** — every **live** terminal that wrote in
+  the last 10 minutes (a terminal closed meanwhile drops to the idle list
+  as gray "closed"): project, tokens, model, session ID. Shows up to
+  4 rows; the header count is always the full total.
   **Double-click the ID to copy it** ("copied ✓").
 - **STATISTICS** — today / all-time totals with estimated USD equivalent.
 - **TOOLS** — click a row to copy its command to the clipboard. The widget
@@ -97,12 +101,12 @@ can tell when a manual refresh is pointless.
 A small round always-on-top gauge, summonable from the **◔** button next to
 ⚙ (or the "Show mini-widget" toggle in settings). It shows the 5-hour
 window % big in the center (colored green→amber→red by your thresholds),
-a progress ring, the time left until reset, the 7-day %, and a "Claude"
+two progress rings, the time left until reset, the 7-day %, and a "Claude"
 status chip whose dot reflects service health (click it to open the status
 page). It is its own window, so closing it leaves the main widget running.
 - Two progress rings: the **outer ring is the 5-hour window**, the **inner
-  ring is the 7-day window**, each colored exactly like the corresponding
-  progress bar in the main window.
+  ring is the 7-day window**, each colored with the same green→amber→red
+  gradient as the center percentage, driven by your ⚙ Widget thresholds.
 - **Drag** anywhere to move; it stays exactly where you drop it (persisted).
 - **Double-click** brings the main window to the front;
   **middle-click** tucks the main window away into the tray.
@@ -170,7 +174,8 @@ right-click → "Exit" to quit.
 Everything the widget writes lives next to the script/exe (no tokens or
 session content, ever):
 - `claude_widget_config.json` — position, language, opacity, always-on-top,
-  notification/refresh/status settings.
+  theme, taskbar visibility, notification/refresh/status settings, and the
+  mini-widget state (shown, position, size, pin, thresholds).
 - `claude_widget_state.json` — the last seen 5-hour window (percentage +
   reset time), so the card keeps counting down when no terminal is active.
 
