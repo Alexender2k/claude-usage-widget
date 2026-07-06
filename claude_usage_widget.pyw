@@ -1864,8 +1864,20 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     bb = d.textbbox((0, 0), "Claude", font=CHIP)
     d.text((dx + dot + big * 0.012, cy - (bb[3] - bb[1]) / 2 - bb[1]),
            "Claude", font=CHIP, fill=fg)
-    # three values evenly spaced down the circle (equal center-to-center)
-    cy_big, cy_time, cy_7d = big * 0.40, big * 0.565, big * 0.73
+    # controls UP TOP flanking the space under the chip (pin left, ✕ right),
+    # so the values can sit lower and the bottom arc stays clean
+    by, off, pr = big * 0.285, big * 0.20, big * 0.032
+    pc = col if pinned else dim
+    box = [cx - off - pr, by - pr, cx - off + pr, by + pr]
+    if pinned:
+        d.ellipse(box, fill=pc)
+    else:
+        d.ellipse(box, outline=pc, width=max(1, int(S)))
+    xr, xx = pr * 0.95, cx + off
+    d.line([xx - xr, by - xr, xx + xr, by + xr], fill=dim, width=max(1, int(S)))
+    d.line([xx - xr, by + xr, xx + xr, by - xr], fill=dim, width=max(1, int(S)))
+    # three values, shifted down to breathe now that the controls moved up
+    cy_big, cy_time, cy_7d = big * 0.465, big * 0.63, big * 0.755
     # big primary + unit (vertically centered on cy_big)
     s = f"{int(round(pct5))}" if pct5 is not None else "—"
     bbn = d.textbbox((0, 0), s, font=NUM)
@@ -1897,20 +1909,9 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     bb7 = d.textbbox((0, 0), s7, font=SM)
     d.text((cx - (bb7[2] - bb7[0]) / 2, cy_7d - (bb7[3] - bb7[1]) / 2 - bb7[1]),
            s7, font=SM, fill=col7)
-    # lower controls: pin + close
-    by, off, pr = big * 0.80, big * 0.13, big * 0.032
-    pc = col if pinned else dim
-    box = [cx - off - pr, by - pr, cx - off + pr, by + pr]
-    if pinned:
-        d.ellipse(box, fill=pc)
-    else:
-        d.ellipse(box, outline=pc, width=max(1, int(S)))
-    xr, xx = pr * 0.95, cx + off
-    d.line([xx - xr, by - xr, xx + xr, by + xr], fill=dim, width=max(1, int(S)))
-    d.line([xx - xr, by + xr, xx + xr, by - xr], fill=dim, width=max(1, int(S)))
     out = im.resize((D, D), Image.LANCZOS)
-    regions = {"pin": (D * 0.5 - 0.13 * D, D * 0.80, D * 0.07),
-               "close": (D * 0.5 + 0.13 * D, D * 0.80, D * 0.07),
+    regions = {"pin": (D * 0.5 - 0.20 * D, D * 0.285, D * 0.07),
+               "close": (D * 0.5 + 0.20 * D, D * 0.285, D * 0.07),
                "chip": (D * 0.35, D * 0.115, D * 0.65, D * 0.24)}
     return out, regions
 
