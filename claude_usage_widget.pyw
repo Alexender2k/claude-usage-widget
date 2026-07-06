@@ -931,11 +931,30 @@ def fetch_official_usage(version="2.0.0", force=False):
                     return p
         return None
 
+    def scoped_limit(*needles):
+        """Per-model weekly buckets ALSO live in limits[] as weekly_scoped
+        entries with scope.model.display_name (e.g. "Fable", percent 68) —
+        this is the number claude.ai's usage page shows for the model."""
+        for lim in (raw.get("limits") or []):
+            if not isinstance(lim, dict) or lim.get("percent") is None:
+                continue
+            model = ((lim.get("scope") or {}).get("model") or {})
+            label = " ".join(str(x).lower() for x in
+                             (model.get("display_name"), model.get("id")))
+            if any(n in label for n in needles):
+                reset = lim.get("resets_at")
+                return {"pct": float(lim["percent"]),
+                        "resets_at": _parse_ts(reset) if reset else None}
+        return None
+
     data = {"five_hour": period("five_hour"),
             "seven_day": period("seven_day"),
-            "seven_day_sonnet": period("seven_day_sonnet"),
-            "seven_day_opus": period("seven_day_opus"),
-            "fable": find_period("fable", "mythos")}
+            "seven_day_sonnet": (period("seven_day_sonnet")
+                                 or scoped_limit("sonnet")),
+            "seven_day_opus": (period("seven_day_opus")
+                               or scoped_limit("opus")),
+            "fable": (find_period("fable", "mythos")
+                      or scoped_limit("fable", "mythos"))}
     _official_cache.update(ts=now, data=data, error="")
     if data["five_hour"]:
         save_official_snapshot(data["five_hour"]["pct"],
