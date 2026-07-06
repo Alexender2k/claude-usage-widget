@@ -1,6 +1,6 @@
 # Claude Usage Widget (Windows)
 
-<img width="370" height="655" alt="image" src="https://github.com/user-attachments/assets/728f44d8-f6d8-4e21-b2f3-cc95956dbd91" />
+<img width="402" height="675" alt="image" src="https://github.com/user-attachments/assets/dcbfc945-f3be-4f9e-87f9-1f071463a320" />
 
 Floating desktop dashboard showing your Claude Code usage (Pro/Max plan).
 Current version: **v4.3.0** — shown in ⚙ Settings and in the exe's
@@ -96,7 +96,7 @@ can tell when a manual refresh is pointless.
 - **Esc** — minimize to the tray.
 
 ## Mini-widget (desktop gauge)
-<img width="117" height="117" alt="image" src="https://github.com/user-attachments/assets/4196817f-adc4-4a46-b2ba-ebfc032a6578" />
+<img width="146" height="146" alt="image" src="https://github.com/user-attachments/assets/ce1362d8-de8c-4af2-abdb-3ca518aeb20e" />
 
 A small round always-on-top gauge, summonable from the **◔** button next to
 ⚙ (or the "Show mini-widget" toggle in settings). It shows the 5-hour
