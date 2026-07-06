@@ -14,6 +14,14 @@ if not exist "claude_usage_widget.pyw" (
     pause & exit /b 1
 )
 
+rem -- a running widget locks ClaudeUsageWidget.exe: the final replace fails --
+tasklist /fi "imagename eq ClaudeUsageWidget.exe" 2>nul | find /i "ClaudeUsageWidget.exe" >nul
+if not errorlevel 1 (
+    echo [!] ClaudeUsageWidget.exe is currently RUNNING. Close it first,
+    echo     or the freshly built exe cannot replace the old one.
+    echo.
+)
+
 set "ICON_ARGS="
 if exist "claude_usage_widget.ico" (
     set "ICON_ARGS=--icon claude_usage_widget.ico --add-data claude_usage_widget.ico;."
@@ -31,28 +39,40 @@ if exist "version_info.txt" (
     echo [i] version_info.txt not found - building without embedded version info.
 )
 
-set "PY=python"
-%PY% --version >nul 2>nul
-if errorlevel 1 (
-    set "PY=py -3"
-    %PY% --version >nul 2>nul
-    if errorlevel 1 (
-        echo [ERROR] Python is not installed. Get it from https://www.python.org/downloads/
-        echo         and tick "Add Python to PATH" during install.
-        pause & exit /b 1
-    )
+rem -- find Python: try 'python', then the 'py -3' launcher (no nested-if
+rem    re-expansion: %VAR% inside a parenthesized block is expanded at parse
+rem    time, which made the old fallback dead code) --
+set "PY="
+python --version >nul 2>nul && set "PY=python"
+if not defined PY py -3 --version >nul 2>nul && set "PY=py -3"
+if not defined PY (
+    echo [ERROR] Python is not installed. Get it from https://www.python.org/downloads/
+    echo         and tick "Add Python to PATH" during install.
+    pause & exit /b 1
 )
-echo [1/3] Python found:
+echo [1/4] Python found:
 %PY% --version
 
-echo [2/3] Installing / updating PyInstaller...
-%PY% -m pip install --upgrade --quiet pyinstaller
+echo [2/4] Installing dependencies (pillow, pystray, psutil, pyinstaller)...
+if exist "requirements.txt" (
+    %PY% -m pip install --quiet -r requirements.txt
+) else (
+    %PY% -m pip install --upgrade --quiet pillow pystray psutil pyinstaller
+)
 if errorlevel 1 (
-    echo [ERROR] PyInstaller install failed. Check your internet connection.
+    echo [ERROR] pip install failed. Check your internet connection.
     pause & exit /b 1
 )
 
-echo [3/3] Building the executable (takes ~1 minute)...
+echo [3/4] Verifying runtime dependencies...
+%PY% -c "import tkinter, PIL, pystray, psutil" 2>nul
+if errorlevel 1 (
+    echo [ERROR] A runtime dependency is missing or broken. Run:
+    echo         %PY% -m pip install -r requirements.txt
+    pause & exit /b 1
+)
+
+echo [4/4] Building the executable (takes ~1 minute)...
 %PY% -m PyInstaller --onefile --noconsole --clean ^
     --name ClaudeUsageWidget ^
     %VER_ARGS% ^
@@ -65,8 +85,15 @@ if errorlevel 1 (
     pause & exit /b 1
 )
 
-if exist "ClaudeUsageWidget.exe" del "ClaudeUsageWidget.exe"
+if exist "ClaudeUsageWidget.exe" del "ClaudeUsageWidget.exe" 2>nul
 move /y "dist\ClaudeUsageWidget.exe" "ClaudeUsageWidget.exe" >nul
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Could not replace ClaudeUsageWidget.exe - is the widget
+    echo         still running? Close it, then copy the fresh build from
+    echo         dist\ClaudeUsageWidget.exe manually - it was NOT deleted.
+    pause & exit /b 1
+)
 rmdir /s /q build dist 2>nul
 del /q ClaudeUsageWidget.spec 2>nul
 

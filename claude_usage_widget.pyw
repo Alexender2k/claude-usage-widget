@@ -9,7 +9,7 @@ Data sources:
   3. ccusage  : optional extended 7-day view (requires Node.js)
 
 Config file lives NEXT TO this script/exe: claude_widget_config.json
-  "language": "en" (default) or "ro"
+  "language": "en" (default) / "fr" / "de" / "it" / "es" / "ro"
 
 Run :  double-click (with Python installed)  or  pythonw claude_usage_widget.pyw
 Test:  python claude_usage_widget.pyw --stats
@@ -64,12 +64,14 @@ CLAUDE_JSON = Path.home() / ".claude.json"
 REFRESH_SECONDS = 30      # UI / local data refresh
 OFFICIAL_REFRESH = 300    # official API: max once per 5 min (anti-429)
 CCUSAGE_REFRESH = 600     # ccusage rerun: max once per 10 min
+CCUSAGE_VERSION = "20.0.14"   # pinned npm version (supply-chain hygiene)
 ACTIVE_MINUTES = 10       # a session is "active" if it wrote in the last N min
 IDLE_HOURS = 24           # idle list: sessions that wrote in the last N hours
 BLOCK_HOURS = 5
 STATUS_POLL_SECONDS = 5   # fast re-check of active session status (cheap tail read)
 PENDING_TOOL_SECS = 60    # assistant tool_use older than this => likely waiting
                           # for YOUR approval (or a very long-running tool)
+APP_VERSION = "4.3.0"     # single source of truth (version_info.txt mirrors it)
 STATUSPAGE_REFRESH = 60   # status.claude.com poll: once per minute
 STATUSPAGE_URL = "https://status.claude.com"
 KOFI_URL = "https://ko-fi.com/alexandrudraghici"
@@ -79,6 +81,9 @@ PRICING = {
     "opus":   {"in": 15.0, "out": 75.0, "cache_w": 18.75, "cache_r": 1.50},
     "sonnet": {"in": 3.0,  "out": 15.0, "cache_w": 3.75,  "cache_r": 0.30},
     "haiku":  {"in": 1.0,  "out": 5.0,  "cache_w": 1.25,  "cache_r": 0.10},
+    # Fable/Mythos public pricing isn't published; approximate with Opus
+    # (a Mythos-class tier above Opus) so cost estimates don't undercount
+    "fable":  {"in": 15.0, "out": 75.0, "cache_w": 18.75, "cache_r": 1.50},
 }
 
 DEFAULT_CONFIG = {"x": 100, "y": 100, "always_on_top": True,
@@ -156,7 +161,6 @@ LANGS = {
         "set_refresh": "Refresh interval",
         "set_lang": "Language",
         "restart_note": "language applies after restart",
-        "active": "active",
         "idle_m": "idle {m}m",
         "idle_h": "idle {h}h",
         "id_hint": "id: {id}…  (2×click = copy)",
@@ -193,6 +197,10 @@ LANGS = {
         "err_npx": "npx missing — install Node.js (nodejs.org)",
         "err_timeout": "timeout — first run downloads the package, retry",
         "day_suffix": "d",
+        "dow": "Mon Tue Wed Thu Fri Sat Sun",
+        "sect_notif": "Notifications",
+        "fable_zero": "Fable usage: 0%",
+        "fable_local": "Fable ≈{p}% of tokens · {t}",
         "donate": "☕ Buy me a coffee",
     },
     "ro": {
@@ -254,7 +262,6 @@ LANGS = {
         "set_refresh": "Interval refresh",
         "set_lang": "Limbă",
         "restart_note": "limba se aplică după restart",
-        "active": "activă",
         "idle_m": "inactivă {m}m",
         "idle_h": "inactivă {h}h",
         "id_hint": "id: {id}…  (2×click = copiere)",
@@ -291,6 +298,10 @@ LANGS = {
         "err_npx": "npx lipsește — instalează Node.js (nodejs.org)",
         "err_timeout": "timeout — prima rulare descarcă pachetul, reîncearcă",
         "day_suffix": "z",
+        "dow": "Lun Mar Mie Joi Vin Sâm Dum",
+        "sect_notif": "Notificări",
+        "fable_zero": "Utilizare Fable: 0%",
+        "fable_local": "Fable ≈{p}% din tokens · {t}",
         "donate": "☕ Cumpără-mi o cafea",
     },
     "fr": {
@@ -352,7 +363,6 @@ LANGS = {
         "set_refresh": "Intervalle d'actualisation",
         "set_lang": "Langue",
         "restart_note": "la langue s'applique au redémarrage",
-        "active": "active",
         "idle_m": "inactif {m}m",
         "idle_h": "inactif {h}h",
         "id_hint": "id : {id}…  (2×clic = copier)",
@@ -390,6 +400,10 @@ LANGS = {
         "err_timeout": "délai dépassé — le 1er lancement télécharge le paquet,"
                        " réessayez",
         "day_suffix": "j",
+        "dow": "lun mar mer jeu ven sam dim",
+        "sect_notif": "Notifications",
+        "fable_zero": "Utilisation Fable : 0%",
+        "fable_local": "Fable ≈{p}% des tokens · {t}",
         "donate": "☕ Offre-moi un café",
     },
     "de": {
@@ -451,7 +465,6 @@ LANGS = {
         "set_refresh": "Aktualisierungsintervall",
         "set_lang": "Sprache",
         "restart_note": "Sprache gilt nach Neustart",
-        "active": "aktiv",
         "idle_m": "inaktiv {m}m",
         "idle_h": "inaktiv {h}h",
         "id_hint": "id: {id}…  (2×Klick = kopieren)",
@@ -489,6 +502,10 @@ LANGS = {
         "err_timeout": "Zeitüberschreitung — erster Lauf lädt das Paket,"
                        " erneut versuchen",
         "day_suffix": "T",
+        "dow": "Mo Di Mi Do Fr Sa So",
+        "sect_notif": "Benachrichtigungen",
+        "fable_zero": "Fable-Nutzung: 0%",
+        "fable_local": "Fable ≈{p}% der Tokens · {t}",
         "donate": "☕ Spendier mir einen Kaffee",
     },
     "it": {
@@ -550,7 +567,6 @@ LANGS = {
         "set_refresh": "Intervallo aggiornamento",
         "set_lang": "Lingua",
         "restart_note": "la lingua si applica al riavvio",
-        "active": "attiva",
         "idle_m": "inattivo {m}m",
         "idle_h": "inattivo {h}h",
         "id_hint": "id: {id}…  (2×clic = copia)",
@@ -587,6 +603,10 @@ LANGS = {
         "err_npx": "npx mancante — installa Node.js (nodejs.org)",
         "err_timeout": "timeout — il primo avvio scarica il pacchetto, riprova",
         "day_suffix": "g",
+        "dow": "lun mar mer gio ven sab dom",
+        "sect_notif": "Notifiche",
+        "fable_zero": "Utilizzo Fable: 0%",
+        "fable_local": "Fable ≈{p}% dei token · {t}",
         "donate": "☕ Offrimi un caffè",
     },
     "es": {
@@ -648,7 +668,6 @@ LANGS = {
         "set_refresh": "Intervalo de actualización",
         "set_lang": "Idioma",
         "restart_note": "el idioma se aplica al reiniciar",
-        "active": "activa",
         "idle_m": "inactivo {m}m",
         "idle_h": "inactivo {h}h",
         "id_hint": "id: {id}…  (2×clic = copiar)",
@@ -686,6 +705,10 @@ LANGS = {
         "err_timeout": "tiempo agotado — el primer arranque descarga el paquete,"
                        " reintenta",
         "day_suffix": "d",
+        "dow": "lun mar mié jue vie sáb dom",
+        "sect_notif": "Notificaciones",
+        "fable_zero": "Uso de Fable: 0%",
+        "fable_local": "Fable ≈{p}% de tokens · {t}",
         "donate": "☕ Invítame un café",
     },
 }
@@ -699,6 +722,43 @@ def tr(key, **kw):
     return s.format(**kw) if kw else s
 
 
+def _sanitize_config(cfg):
+    """Coerce/clamp every value so a hand-edited or corrupted config can
+    never crash the app (e.g. "x": null, "widget_hi" <= "widget_lo")."""
+    def num(key, lo, hi, cast=int, allow_none=False):
+        v = cfg.get(key)
+        if v is None and allow_none:
+            return
+        try:
+            cfg[key] = max(lo, min(hi, cast(v)))
+        except (TypeError, ValueError):
+            cfg[key] = DEFAULT_CONFIG[key]
+    num("x", -20000, 20000)
+    num("y", -20000, 20000)
+    num("widget_x", -20000, 20000, allow_none=True)
+    num("widget_y", -20000, 20000, allow_none=True)
+    num("opacity", 0.5, 1.0, cast=float)
+    num("widget_scale", 0.7, 1.4, cast=float)
+    num("theme", 0, len(THEMES) - 1)
+    num("widget_lo", 0, 99)
+    num("widget_hi", 1, 100)
+    if cfg["widget_hi"] <= cfg["widget_lo"]:
+        cfg["widget_hi"] = min(100, cfg["widget_lo"] + 1)
+    try:
+        cfg["refresh_seconds"] = int(cfg.get("refresh_seconds"))
+    except (TypeError, ValueError):
+        cfg["refresh_seconds"] = DEFAULT_CONFIG["refresh_seconds"]
+    if cfg["refresh_seconds"] not in (30, 60, 120, 180, 300):
+        cfg["refresh_seconds"] = min((30, 60, 120, 180, 300),
+                                     key=lambda s: abs(s - cfg["refresh_seconds"]))
+    for key in ("always_on_top", "show_in_taskbar", "notifications",
+                "notify_sound", "notify_usage", "notify_window_end",
+                "status_indicator", "widget_shown", "widget_pinned"):
+        cfg[key] = bool(cfg.get(key, DEFAULT_CONFIG[key]))
+    if cfg.get("language") not in LANGS:
+        cfg["language"] = "en"
+
+
 def load_config():
     global LANG
     cfg = dict(DEFAULT_CONFIG)
@@ -709,17 +769,24 @@ def load_config():
             break
         except Exception:
             continue
-    LANG = cfg.get("language", "en")
-    if LANG not in LANGS:
-        LANG = "en"
+    _sanitize_config(cfg)
+    LANG = cfg["language"]
     return cfg
+
+
+def _atomic_json_write(path, payload):
+    """Write via temp file + os.replace so a crash mid-write can never leave
+    a truncated JSON behind (a torn config silently reset all settings)."""
+    tmp = str(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    os.replace(tmp, path)
 
 
 def save_config(cfg):
     for path in (CONFIG_FILE, FALLBACK_CONFIG):
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(cfg, f, indent=2)
+            _atomic_json_write(path, cfg)
             return
         except Exception:
             continue
@@ -782,8 +849,7 @@ def save_official_snapshot(pct, resets_at):
     payload = {"five_hour": {"pct": pct, "resets_at": resets_at.isoformat()}}
     for path in (STATE_FILE, FALLBACK_STATE):
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(payload, f)
+            _atomic_json_write(path, payload)
             return
         except Exception:
             continue
@@ -846,16 +912,30 @@ def fetch_official_usage(version="2.0.0", force=False):
 
     def period(key):
         p = raw.get(key)
-        if not p or p.get("utilization") is None:
+        if not isinstance(p, dict) or p.get("utilization") is None:
             return None
         reset = p.get("resets_at")
         return {"pct": float(p["utilization"]),
                 "resets_at": _parse_ts(reset) if reset else None}
 
+    def find_period(*needles):
+        """First period whose key name contains any needle. The API exposes
+        per-model buckets under evolving (codename) keys, so match by
+        substring instead of hardcoding — future-proof for e.g. a
+        'seven_day_fable' key appearing once Anthropic ships it."""
+        for k in raw:
+            lk = str(k).lower()
+            if any(n in lk for n in needles):
+                p = period(k)
+                if p:
+                    return p
+        return None
+
     data = {"five_hour": period("five_hour"),
             "seven_day": period("seven_day"),
             "seven_day_sonnet": period("seven_day_sonnet"),
-            "seven_day_opus": period("seven_day_opus")}
+            "seven_day_opus": period("seven_day_opus"),
+            "fable": find_period("fable", "mythos")}
     _official_cache.update(ts=now, data=data, error="")
     if data["five_hour"]:
         save_official_snapshot(data["five_hour"]["pct"],
@@ -877,11 +957,32 @@ def fetch_ccusage_daily(force=False):
         return _ccusage_cache["rows"], _ccusage_cache["error"]
 
     since = (datetime.now() - timedelta(days=6)).strftime("%Y%m%d")
-    cmd = f"npx -y ccusage@latest daily --json --since {since}"
     try:
+        # absolute npx path (no shell, no CWD binary planting) + a PINNED
+        # ccusage version: "@latest" would execute whatever was most recently
+        # published to npm — a supply-chain hole. Bump deliberately.
+        npx = shutil.which("npx.cmd") or shutil.which("npx")
+        if not npx:
+            raise RuntimeError(tr("err_npx"))
         flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
-        out = subprocess.run(cmd, shell=True, capture_output=True, text=True,
-                             timeout=180, creationflags=flags)
+        proc = subprocess.Popen(
+            [npx, "-y", f"ccusage@{CCUSAGE_VERSION}", "daily", "--json",
+             "--since", since],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            creationflags=flags)
+        try:
+            stdout_s, stderr_s = proc.communicate(timeout=180)
+        except subprocess.TimeoutExpired:
+            # kill the WHOLE tree: killing only the npx wrapper would orphan
+            # the node.exe child, which keeps running (and downloading)
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                               capture_output=True, creationflags=flags)
+            else:
+                proc.kill()
+            raise
+        out = subprocess.CompletedProcess(proc.args, proc.returncode,
+                                          stdout_s, stderr_s)
         if out.returncode != 0:
             err = (out.stderr or out.stdout or "").strip()
             low = err.lower()
@@ -913,6 +1014,7 @@ def fetch_ccusage_daily(force=False):
 # ----------------------------------------------------------------------
 
 _status_cache = {"ts": 0.0, "data": None, "error": ""}
+_status_lock = threading.Lock()   # a forced fetch and the 60s poll can race
 
 # Component state is the authoritative "is Claude Code up?" signal, so the dot
 # color is driven by it. Incident impact is deliberately NOT used to raise the
@@ -939,6 +1041,11 @@ def fetch_claude_status(force=False):
     when one of those components is actually degraded (so model-access/policy
     banners with everything operational stay green). Returns (data, error);
     data = {"color","label","incident"} or None on failure."""
+    with _status_lock:      # forced fetch vs 60s poll: serialize check+update
+        return _fetch_claude_status_locked(force)
+
+
+def _fetch_claude_status_locked(force):
     now = time.time()
     if not force and now - _status_cache["ts"] < STATUSPAGE_REFRESH:
         return _status_cache["data"], _status_cache["error"]
@@ -995,6 +1102,8 @@ def _parse_ts(ts):
 
 def _model_family(model):
     m = (model or "").lower()
+    if "fable" in m or "mythos" in m:
+        return "fable"
     for fam in ("opus", "sonnet", "haiku"):
         if fam in m:
             return fam
@@ -1007,46 +1116,107 @@ def _entry_cost(e):
             + e["cache_w"] * p["cache_w"] + e["cache_r"] * p["cache_r"]) / 1_000_000
 
 
-def collect_entries():
-    entries, seen = [], set()
-    if not CLAUDE_DIR.exists():
-        return entries
-    for fp in glob.glob(str(CLAUDE_DIR / "**" / "*.jsonl"), recursive=True):
-        project = Path(fp).parent.name
+# Incremental transcript cache. Transcripts are append-only, so re-reading
+# ALL of them on every refresh (O(total history bytes) forever — hundreds of
+# MB after a few months) is pure waste: parse each file once, then only the
+# bytes appended since the last tick. Keyed by absolute path.
+#   {"size", "mtime", "offset", "entries" (parsed), "keys" (dedup set)}
+_entries_cache = {}
+_entries_seen = set()   # global (msg id, requestId) dedup, persists across scans
+
+
+def _parse_usage_lines(text, project, mtime, fp, keys):
+    out = []
+    for line in text.splitlines():
+        if '"usage"' not in line:
+            continue
         try:
-            mtime = os.path.getmtime(fp)
-            with open(fp, "r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    if '"usage"' not in line:
-                        continue
-                    try:
-                        d = json.loads(line)
-                    except Exception:
-                        continue
-                    msg = d.get("message") or {}
-                    usage = msg.get("usage")
-                    if not usage:
-                        continue
-                    ts = _parse_ts(d.get("timestamp", ""))
-                    if ts is None:
-                        continue
-                    key = (msg.get("id"), d.get("requestId"))
-                    if key != (None, None):
-                        if key in seen:
-                            continue
-                        seen.add(key)
-                    entries.append({
-                        "ts": ts, "model": msg.get("model", ""),
-                        "in": usage.get("input_tokens", 0) or 0,
-                        "out": usage.get("output_tokens", 0) or 0,
-                        "cache_w": usage.get("cache_creation_input_tokens", 0) or 0,
-                        "cache_r": usage.get("cache_read_input_tokens", 0) or 0,
-                        "session": d.get("sessionId", Path(fp).stem),
-                        "project": project, "file_mtime": mtime,
-                        "file": fp,
-                    })
+            d = json.loads(line)
         except Exception:
             continue
+        msg = d.get("message") or {}
+        usage = msg.get("usage")
+        if not usage:
+            continue
+        ts = _parse_ts(d.get("timestamp", ""))
+        if ts is None:
+            continue
+        key = (msg.get("id"), d.get("requestId"))
+        if key != (None, None):
+            if key in _entries_seen:
+                continue
+            _entries_seen.add(key)
+            keys.add(key)
+        out.append({
+            "ts": ts, "model": msg.get("model", ""),
+            "in": usage.get("input_tokens", 0) or 0,
+            "out": usage.get("output_tokens", 0) or 0,
+            "cache_w": usage.get("cache_creation_input_tokens", 0) or 0,
+            "cache_r": usage.get("cache_read_input_tokens", 0) or 0,
+            "session": d.get("sessionId", Path(fp).stem),
+            "project": project, "file_mtime": mtime,
+            "file": fp,
+        })
+    return out
+
+
+def collect_entries(_rescan=False):
+    entries = []
+    if not CLAUDE_DIR.exists():
+        return entries
+    live, dirty = set(), False
+    for fp in glob.glob(str(CLAUDE_DIR / "**" / "*.jsonl"), recursive=True):
+        live.add(fp)
+        project = Path(fp).parent.name
+        try:
+            st = os.stat(fp)
+        except OSError:
+            continue
+        c = _entries_cache.get(fp)
+        if c and c["size"] == st.st_size and c["mtime"] == st.st_mtime:
+            entries.extend(c["entries"])        # unchanged: free
+            continue
+        if c and st.st_size > c["size"] and st.st_mtime >= c["mtime"]:
+            start = c["offset"]                  # appended: parse the delta
+        else:
+            # rewritten/truncated (or mtime regressed — e.g. a cloud-sync
+            # restore replacing the file): the global dedup bookkeeping may
+            # now be wrong for OTHER files too, so flag a full rescan below
+            if c:
+                dirty = True
+            c = {"entries": [], "offset": 0, "keys": set()}
+            start = 0
+        try:
+            with open(fp, "rb") as f:
+                f.seek(start)
+                data = f.read()
+        except OSError:
+            continue
+        cut = data.rfind(b"\n") + 1              # never parse a torn tail line
+        text = data[:cut].decode("utf-8", errors="replace")
+        # refresh file_mtime on the already-cached entries so session
+        # activity detection (max file_mtime) keeps working after appends
+        for e in c["entries"]:
+            e["file_mtime"] = st.st_mtime
+        c["entries"].extend(
+            _parse_usage_lines(text, project, st.st_mtime, fp, c["keys"]))
+        c["offset"] = start + cut
+        # store the CONSUMED size, not the stat size: a final line without a
+        # trailing newline stays outside the fast path and is re-tried next
+        # tick instead of being silently frozen out until the file grows
+        c["size"], c["mtime"] = c["offset"], st.st_mtime
+        _entries_cache[fp] = c
+        entries.extend(c["entries"])
+    for gone in [p for p in _entries_cache if p not in live]:
+        # a deleted file may have OWNED dedup keys whose duplicates live in
+        # other (unchanged, fast-pathed) files — those copies were never
+        # cached, so removing keys alone would lose them forever
+        dirty = True
+        del _entries_cache[gone]
+    if dirty and not _rescan:
+        _entries_cache.clear()
+        _entries_seen.clear()
+        return collect_entries(_rescan=True)    # rare; runs on the worker
     entries.sort(key=lambda e: e["ts"])
     return entries
 
@@ -1093,7 +1263,8 @@ def session_status(fp):
                 return "answered"
             return "thinking"   # thinking-only block: generation in progress
     except Exception:
-        pass
+        return None     # transient I/O error: caller keeps the LAST status
+                        # (returning "answered" here fired false toasts)
     return "answered"
 
 
@@ -1101,33 +1272,51 @@ def session_status(fp):
 #  FOCUS TERMINAL — map a session to its terminal window, bring to front
 # ----------------------------------------------------------------------
 
-_meta_cache = {}    # (path, size) -> (ai_title, cwd); idle files never change
+# path -> {"size","mtime","offset","ai_title","cwd"}. The ai-title scan is
+# incremental (only bytes appended since last call), so ACTIVE sessions —
+# whose files change on every message — no longer trigger a full re-read of
+# a multi-MB transcript on every refresh.
+_meta_cache = {}
+_meta_lock = threading.Lock()   # refresh worker vs focus_terminal threads
 
 
 def _session_title_and_cwd(fp):
     """The AI-generated conversation title (Claude Code sets the terminal
-    title to '✳ <aiTitle>') and the session's working directory."""
+    title to '✳ <aiTitle>') and the session's working directory. Thread-safe:
+    two worker threads doing the incremental offset bump concurrently would
+    corrupt the cache record (offset past EOF / skipped ai-title lines)."""
+    with _meta_lock:
+        return _session_title_and_cwd_locked(fp)
+
+
+def _session_title_and_cwd_locked(fp):
     try:
-        key = (fp, os.path.getsize(fp))
+        st = os.stat(fp)
     except OSError:
         return None, None
-    if key in _meta_cache:
-        return _meta_cache[key]
-    ai_title = cwd = None
+    c = _meta_cache.get(fp)
+    if c and c["size"] == st.st_size and c["mtime"] == st.st_mtime:
+        return c["ai_title"], c["cwd"]
+    if not (c and st.st_size >= c["offset"]):
+        c = {"offset": 0, "ai_title": None, "cwd": None}
     try:
-        with open(fp, "r", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if '"ai-title"' not in line:
-                    continue
-                try:
-                    d = json.loads(line)
-                except Exception:
-                    continue
-                if d.get("type") == "ai-title" and d.get("aiTitle"):
-                    ai_title = d["aiTitle"]          # keep the LAST one
-        size = os.path.getsize(fp)
         with open(fp, "rb") as f:
-            f.seek(max(0, size - 65536))
+            f.seek(c["offset"])
+            data = f.read()
+        cut = data.rfind(b"\n") + 1
+        for line in data[:cut].decode("utf-8", errors="replace").splitlines():
+            if '"ai-title"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            if d.get("type") == "ai-title" and d.get("aiTitle"):
+                c["ai_title"] = d["aiTitle"]         # keep the LAST one
+        c["offset"] += cut
+        # cwd: cheap fixed-size tail read (records carry it on every line)
+        with open(fp, "rb") as f:
+            f.seek(max(0, st.st_size - 65536))
             tail = f.read().decode("utf-8", errors="replace")
         for line in reversed(tail.splitlines()):
             try:
@@ -1135,14 +1324,15 @@ def _session_title_and_cwd(fp):
             except Exception:
                 continue
             if d.get("cwd"):
-                cwd = d["cwd"]
+                c["cwd"] = d["cwd"]
                 break
+        c["size"], c["mtime"] = c["offset"], st.st_mtime
+        if len(_meta_cache) > 500:
+            _meta_cache.clear()
+        _meta_cache[fp] = c
     except Exception:
         pass
-    if len(_meta_cache) > 500:
-        _meta_cache.clear()
-    _meta_cache[key] = (ai_title, cwd)
-    return ai_title, cwd
+    return c["ai_title"], c["cwd"]
 
 
 def _enum_windows():
@@ -1281,12 +1471,11 @@ def build_blocks(entries):
     blocks, cur = [], None
     gap = timedelta(hours=BLOCK_HOURS)
     for e in entries:
-        if cur is None or e["ts"] >= cur["end"] or e["ts"] - cur["last"] > gap:
+        if cur is None or e["ts"] >= cur["end"]:
             start = e["ts"].replace(minute=0, second=0, microsecond=0)
-            cur = {"start": start, "end": start + gap, "last": e["ts"], "entries": []}
+            cur = {"start": start, "end": start + gap, "entries": []}
             blocks.append(cur)
         cur["entries"].append(e)
-        cur["last"] = e["ts"]
     return blocks
 
 
@@ -1359,6 +1548,20 @@ def compute_stats():
     week_entries = [e for e in entries if now - e["ts"] <= timedelta(days=7)]
     wk = summarize(week_entries)
     wk["pct"] = wk["reset_at"] = None
+    wk["fable_pct"] = wk["opus_pct"] = wk["sonnet_pct"] = None
+    if official:
+        wk["fable_pct"] = (official.get("fable") or {}).get("pct")
+        wk["opus_pct"] = (official.get("seven_day_opus") or {}).get("pct")
+        wk["sonnet_pct"] = (official.get("seven_day_sonnet") or {}).get("pct")
+    wk["official_ok"] = official is not None
+    # local Fable estimate: the API doesn't expose a per-model Fable bucket
+    # (yet), but the transcripts carry the model id on every entry — show
+    # the real share of this week's tokens instead of a misleading "0%"
+    fable_tok = sum(total_tokens(e) for e in week_entries
+                    if _model_family(e["model"]) == "fable")
+    wk["fable_local_tok"] = fable_tok
+    wk["fable_local_share"] = (100.0 * fable_tok / wk["tokens"]
+                               if wk["tokens"] else 0.0)
     if official and official.get("seven_day"):
         wk["pct"] = official["seven_day"]["pct"]
         if official["seven_day"]["resets_at"]:
@@ -1422,7 +1625,8 @@ def compute_stats():
             stats["sessions"].append(sess_info(sid, s, session_status(s["file"])))
         else:
             demoted.append(closed_row(sid, s))
-    stats["sessions"] = stats["sessions"][:4]
+    # NOT capped here: notification baselines (check_transitions) must see
+    # every active session; the UI caps what it DISPLAYS to 4 rows
 
     idle_rows = []
     for sid, s in idle_cand:
@@ -1449,6 +1653,15 @@ def fmt_tok(n):
     if n >= 1_000:
         return f"{n/1_000:.1f}K"
     return str(n)
+
+
+def _dow(dt):
+    """Localized day-of-week abbreviation — strftime %a is always English,
+    which looked wrong in the 5 non-English UI languages."""
+    try:
+        return tr("dow").split()[dt.weekday()]
+    except Exception:
+        return f"{dt:%a}"
 
 
 def fmt_time_left(mins):
@@ -1558,24 +1771,27 @@ def _rgba(hexstr, a=255):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
-_GRAD_STOPS = [(0.00, (123, 196, 127)),   # green   (<= green-below %)
-               (0.45, (230, 200, 76)),    # yellow
-               (0.75, (232, 146, 60)),    # orange
-               (1.00, (224, 92, 92))]     # red     (>= red-above %)
+def _grad_stops():
+    """Gradient stops from the ACTIVE theme (good->warn->orange->bad), so the
+    mini gauge follows F6 theme switches and stays readable on the light
+    Daylight palette instead of using hardcoded Charcoal colors."""
+    return [(0.00, _rgba(GOOD)[:3]), (0.45, _rgba(WARN)[:3]),
+            (0.75, _rgba(ORANGE)[:3]), (1.00, _rgba(BAD)[:3])]
 
 
 def _grad_color(v, lo, hi):
     """Solid green up to `lo`; a smooth green->yellow->orange->red gradient
     between `lo` and `hi`; solid red from `hi` upward."""
+    stops = _grad_stops()
     fr = 0.0 if hi <= lo else max(0.0, min(1.0, (v - lo) / (hi - lo)))
-    for i in range(len(_GRAD_STOPS) - 1):
-        f0, c0 = _GRAD_STOPS[i]
-        f1, c1 = _GRAD_STOPS[i + 1]
+    for i in range(len(stops) - 1):
+        f0, c0 = stops[i]
+        f1, c1 = stops[i + 1]
         if fr <= f1:
             t = 0.0 if f1 == f0 else (fr - f0) / (f1 - f0)
             return tuple(int(c0[k] + (c1[k] - c0[k]) * t)
                          for k in range(3)) + (255,)
-    return _GRAD_STOPS[-1][1] + (255,)
+    return stops[-1][1] + (255,)
 
 
 def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
@@ -1613,7 +1829,7 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     sc = (status_col + (255,)) if status_col and len(status_col) == 3 else \
         (status_col or _rgba(FG_DIM))
     d.rounded_rectangle([cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2],
-                        radius=ch / 2, fill=(48, 52, 60, 255))
+                        radius=ch / 2, fill=_rgba(BAR))
     dot = ch * 0.17
     dx = cx - cw / 2 + ch * 0.45
     d.ellipse([dx - dot, cy - dot, dx + dot, cy + dot], fill=sc)
@@ -1721,6 +1937,10 @@ if os.name == "nt":
         _slp(hwnd, _GWL_EXSTYLE, st | _WS_EX_LAYERED | _WS_EX_TOOLWINDOW)
 
     def _layered_blit(hwnd, im, alpha=255):
+        """Push an RGBA image onto a layered window. Every GDI handle is
+        checked and released in reverse order — CreateDIBSection can return
+        NULL under GDI/memory pressure, and an unchecked memmove(NULL, ...)
+        is a hard access violation that can kill the whole process."""
         from PIL import Image, ImageChops
         w, h = im.size
         r, g, b, a = im.split()
@@ -1728,27 +1948,137 @@ if os.name == "nt":
                                     ImageChops.multiply(g, a),
                                     ImageChops.multiply(r, a), a)).tobytes()
         sdc = _u32.GetDC(0)
-        mdc = _g32.CreateCompatibleDC(sdc)
-        bmi = _BMIH()
-        bmi.biSize = ctypes.sizeof(bmi)
-        bmi.biWidth, bmi.biHeight = w, -h
-        bmi.biPlanes, bmi.biBitCount, bmi.biCompression = 1, 32, 0
-        ppv = _vp()
-        hbmp = _g32.CreateDIBSection(mdc, _byref(bmi), 0, _byref(ppv), None, 0)
-        ctypes.memmove(ppv, bgra, len(bgra))
-        old = _g32.SelectObject(mdc, hbmp)
-        size, src = _wt.SIZE(w, h), _wt.POINT(0, 0)
-        bl = _BLEND(_AC_SRC_OVER, 0, max(0, min(255, int(alpha))), _AC_SRC_ALPHA)
-        _u32.UpdateLayeredWindow(hwnd, sdc, None, _byref(size), mdc,
-                                 _byref(src), 0, _byref(bl), _ULW_ALPHA)
-        _g32.SelectObject(mdc, old)
-        _g32.DeleteObject(hbmp)
-        _g32.DeleteDC(mdc)
-        _u32.ReleaseDC(0, sdc)
+        if not sdc:
+            return
+        mdc = None
+        hbmp = None
+        old = None
+        try:
+            mdc = _g32.CreateCompatibleDC(sdc)
+            if not mdc:
+                return
+            bmi = _BMIH()
+            bmi.biSize = ctypes.sizeof(bmi)
+            bmi.biWidth, bmi.biHeight = w, -h
+            bmi.biPlanes, bmi.biBitCount, bmi.biCompression = 1, 32, 0
+            ppv = _vp()
+            hbmp = _g32.CreateDIBSection(mdc, _byref(bmi), 0, _byref(ppv),
+                                         None, 0)
+            if not hbmp or not ppv.value:
+                return
+            ctypes.memmove(ppv, bgra, len(bgra))
+            old = _g32.SelectObject(mdc, hbmp)
+            size, src = _wt.SIZE(w, h), _wt.POINT(0, 0)
+            bl = _BLEND(_AC_SRC_OVER, 0, max(0, min(255, int(alpha))),
+                        _AC_SRC_ALPHA)
+            _u32.UpdateLayeredWindow(hwnd, sdc, None, _byref(size), mdc,
+                                     _byref(src), 0, _byref(bl), _ULW_ALPHA)
+        finally:
+            if old:
+                _g32.SelectObject(mdc, old)
+            if hbmp:
+                _g32.DeleteObject(hbmp)
+            if mdc:
+                _g32.DeleteDC(mdc)
+            _u32.ReleaseDC(0, sdc)
+
+
+_mutex_handle = None    # keep the handle alive for the process lifetime
+
+
+def _acquire_single_instance():
+    """Named-mutex guard: a second copy would fight over the config files,
+    double every toast and show two tray icons. Returns False if another
+    instance already runs (best effort — never blocks startup on failure)."""
+    global _mutex_handle
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+        _mutex_handle = ctypes.windll.kernel32.CreateMutexW(
+            None, False, "Local\\ClaudeUsageWidget")
+        if ctypes.windll.kernel32.GetLastError() == 183:   # ERROR_ALREADY_EXISTS
+            try:    # raise the existing instance's window instead
+                hwnd = ctypes.windll.user32.FindWindowW(None, "Claude Usage")
+                if hwnd:
+                    ctypes.windll.user32.ShowWindow(hwnd, 9)   # SW_RESTORE
+                    ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+            return False
+    except Exception:
+        pass
+    return True
+
+
+def _work_area_for(hwnd):
+    """(left, top, right, bottom) of the WORK AREA (excludes the taskbar) of
+    the monitor hosting hwnd — so toasts/mini-widget land on the monitor the
+    app lives on, not always on the primary one."""
+    if os.name != "nt" or not hwnd:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        mon = ctypes.windll.user32.MonitorFromWindow(hwnd, 2)  # DEFAULTTONEAREST
+
+        class _MI(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD),
+                        ("rcMonitor", wintypes.RECT),
+                        ("rcWork", wintypes.RECT),
+                        ("dwFlags", wintypes.DWORD)]
+        mi = _MI()
+        mi.cbSize = ctypes.sizeof(_MI)
+        if ctypes.windll.user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            r = mi.rcWork
+            return r.left, r.top, r.right, r.bottom
+    except Exception:
+        pass
+    return None
+
+
+def _clamp_to_screen(x, y, w, h, margin=60):
+    """Keep at least `margin` px of a window inside the virtual desktop —
+    saved coordinates can point at a monitor that no longer exists, and a
+    borderless window parked off-screen is unrecoverable by mouse."""
+    try:
+        x, y = int(x), int(y)
+    except (TypeError, ValueError):
+        return 100, 100
+    if os.name != "nt":
+        return x, y
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        vx, vy = u.GetSystemMetrics(76), u.GetSystemMetrics(77)
+        vw, vh = u.GetSystemMetrics(78), u.GetSystemMetrics(79)
+        if vw and vh:
+            x = max(vx - w + margin, min(x, vx + vw - margin))
+            y = max(vy, min(y, vy + vh - margin))
+    except Exception:
+        pass
+    return x, y
 
 
 def run_ui():
     import tkinter as tk
+
+    if not _acquire_single_instance():
+        return
+
+    # DPI awareness BEFORE creating any window: otherwise DWM renders at
+    # 96 DPI and bitmap-stretches the whole UI (blurry at 125/150% scaling,
+    # the Windows 11 laptop default). System-DPI aware (1) is the sweet spot
+    # for tkinter — per-monitor would need WM_DPICHANGED handling Tk lacks.
+    if os.name == "nt":
+        try:
+            import ctypes
+            try:
+                ctypes.windll.shcore.SetProcessDpiAwareness(1)
+            except Exception:
+                ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 
     cfg = load_config()
     # apply the saved theme BEFORE building widgets, so they're born correct
@@ -1768,6 +2098,7 @@ def run_ui():
         root.attributes("-alpha", cfg.get("opacity", 0.96))
     except Exception:
         pass
+    cfg["x"], cfg["y"] = _clamp_to_screen(cfg["x"], cfg["y"], 312, 400)
     root.geometry(f"+{cfg['x']}+{cfg['y']}")
 
     # ---------- icon + taskbar presence ----------
@@ -1804,7 +2135,14 @@ def run_ui():
     def enable_taskbar():
         apply_taskbar(cfg.get("show_in_taskbar", True))
 
-    W, pad = 312, 12
+    # pixel dimensions scale with the real DPI (fonts are point-based and
+    # scale on their own once the process is DPI-aware)
+    try:
+        UI = max(1.0, root.winfo_fpixels("1i") / 96.0)
+    except Exception:
+        UI = 1.0
+    W, pad = int(312 * UI), int(12 * UI)
+    BARH = max(2, int(7 * UI))
 
     drag = {"x": 0, "y": 0}
     # focus_force: borderless windows never get keyboard focus on their own,
@@ -1815,8 +2153,10 @@ def run_ui():
         f"+{e.x_root - drag['x']}+{e.y_root - drag['y']}"))
 
     def on_release(_):
-        cfg["x"], cfg["y"] = root.winfo_x(), root.winfo_y()
-        save_config(cfg)
+        nx, ny = root.winfo_x(), root.winfo_y()
+        if (cfg.get("x"), cfg.get("y")) != (nx, ny):    # plain clicks skip I/O
+            cfg["x"], cfg["y"] = nx, ny
+            save_config_debounced()
     root.bind("<ButtonRelease-1>", on_release)
 
     header = tk.Frame(root, bg=BG)
@@ -1848,7 +2188,7 @@ def run_ui():
         tip.overrideredirect(True)
         tip.attributes("-topmost", True)
         tk.Label(tip, text=txt, bg=TIP_BG, fg=FG, font=(FONT, 8),
-                 justify="left", padx=8, pady=5, wraplength=260).pack()
+                 justify="left", padx=8, pady=5, wraplength=int(260 * UI)).pack()
         tip.update_idletasks()
         tip.geometry(f"+{status_dot.winfo_rootx()}"
                      f"+{status_dot.winfo_rooty() + 22}")
@@ -1919,7 +2259,10 @@ def run_ui():
             root.attributes("-topmost", cfg["always_on_top"])
             root.lift()
             enable_taskbar()
-        root.after(0, _do)
+        try:
+            root.after(0, _do)
+        except Exception:
+            pass    # tray click before mainloop / after destroy — drop it
 
     def hide_to_tray(_=None):
         if tray["icon"]:        # never hide without a way back
@@ -1940,13 +2283,30 @@ def run_ui():
 
     def quit_app():
         def _do():
+            if save_timer["id"] is not None:    # flush a pending debounced save
+                try:
+                    root.after_cancel(save_timer["id"])
+                except Exception:
+                    pass
+                save_timer["id"] = None
+                save_config(cfg)
             try:
                 if tray["icon"]:
                     tray["icon"].stop()
             except Exception:
                 pass
             root.destroy()
-        root.after(0, _do)
+        try:
+            root.after(0, _do)
+        except Exception:
+            # Tk is gone (Exit clicked after mainloop died): stop the tray
+            # icon directly from this thread and hard-exit as a last resort
+            try:
+                if tray["icon"]:
+                    tray["icon"].stop()
+            except Exception:
+                pass
+            os._exit(0)
 
     def setup_tray():
         try:
@@ -1979,7 +2339,9 @@ def run_ui():
         apply_theme_globals(new)
         opts = ("background", "foreground", "activebackground",
                 "activeforeground", "selectcolor", "troughcolor",
-                "highlightbackground", "highlightcolor")
+                "highlightbackground", "highlightcolor",
+                "insertbackground", "selectbackground", "selectforeground",
+                "buttonbackground")
 
         def walk(w):
             for opt in opts:
@@ -2002,6 +2364,7 @@ def run_ui():
         cfg["theme"] = new_i
         save_config(cfg)
         apply_theme_live(THEMES[old_i], THEMES[new_i])
+        mini_render()       # the layered gauge repaints from the new palette
         show_toast(tr("settings_title"),
                    tr("theme_changed", name=THEMES[new_i]["name"]), ACCENT)
 
@@ -2010,7 +2373,7 @@ def run_ui():
 
     # ---------- mini desktop widget ----------
     def mini_diam():
-        return max(110, int(WIDGET_BASE * mini["scale"]))
+        return max(int(110 * UI), int(WIDGET_BASE * mini["scale"] * UI))
 
     def mini_render():
         if not (mini["shown"] and mini["win"] and mini["win"].winfo_exists()):
@@ -2023,10 +2386,13 @@ def run_ui():
                 sc = _rgba(sh)[:3]
             except Exception:
                 sc = None
-        img, regions = render_widget_face(
-            D, mini["pct5"], mini["left"], mini["pct7"], sc,
-            cfg.get("widget_pinned", True),
-            int(cfg.get("widget_lo", 60)), int(cfg.get("widget_hi", 85)))
+        try:        # a PIL/render failure must never kill the caller's loop
+            img, regions = render_widget_face(
+                D, mini["pct5"], mini["left"], mini["pct7"], sc,
+                cfg.get("widget_pinned", True),
+                int(cfg.get("widget_lo", 60)), int(cfg.get("widget_hi", 85)))
+        except Exception:
+            return
         mini["regions"] = regions
         try:
             _layered_blit(mini["win"].winfo_id(), img,
@@ -2039,7 +2405,7 @@ def run_ui():
         wk = st.get("week") or {}
         mini["pct5"] = b.get("pct")
         ml = b.get("mins_left")
-        mini["left"] = fmt_time_left(ml) if ml else "—"
+        mini["left"] = fmt_time_left(ml) if ml is not None else "—"
         mini["pct7"] = wk.get("pct")
         if mini["shown"]:
             mini_render()
@@ -2048,7 +2414,7 @@ def run_ui():
         """Remember exactly where the widget was dropped (no corner snap)."""
         w = mini["win"]
         cfg["widget_x"], cfg["widget_y"] = w.winfo_x(), w.winfo_y()
-        save_config(cfg)
+        save_config_debounced()
 
     def mini_on_press(e):
         try:
@@ -2108,7 +2474,7 @@ def run_ui():
         step = 0.1 if e.delta > 0 else -0.1
         mini["scale"] = max(0.7, min(1.4, round(mini["scale"] + step, 2)))
         cfg["widget_scale"] = mini["scale"]
-        save_config(cfg)
+        save_config_debounced()
         D = mini_diam()
         mini["win"].geometry(f"{D}x{D}")
         mini_render()
@@ -2126,7 +2492,17 @@ def run_ui():
             x = cfg.get("widget_x")
             y = cfg.get("widget_y")
             if x is None or y is None:
-                x, y = sw - D - 24, sh - D - 60
+                try:
+                    import ctypes
+                    wa = _work_area_for(
+                        ctypes.windll.user32.GetParent(root.winfo_id()))
+                except Exception:
+                    wa = None
+                if wa:
+                    x, y = wa[2] - D - 24, wa[3] - D - 24
+                else:
+                    x, y = sw - D - 24, sh - D - 60
+            x, y = _clamp_to_screen(x, y, D, D, margin=D // 2)
             w.geometry(f"{D}x{D}+{int(x)}+{int(y)}")
             w.update_idletasks()
             try:
@@ -2238,7 +2614,7 @@ def run_ui():
                     pass
             if mini["shown"]:           # layered widget: re-blit with new alpha
                 mini_render()
-            save_config(cfg)
+            save_config_debounced()
         tk.Scale(body_s, from_=50, to=100, orient="horizontal",
                  variable=op_var, command=on_opacity, bg=BG_CARD, fg=FG,
                  troughcolor=BAR, activebackground=ACCENT,
@@ -2254,7 +2630,7 @@ def run_ui():
         chk(tr("set_taskbar"), "show_in_taskbar", apply_taskbar)
 
         # notifications (live)
-        section(tr("set_notif"))
+        section(tr("sect_notif"))
         chk(tr("set_notif"), "notifications")
         chk(tr("set_sound"), "notify_sound")
         chk(tr("set_usage"), "notify_usage")
@@ -2336,16 +2712,20 @@ def run_ui():
                  font=(FONT, 9)).pack(side="left")
         tk.Spinbox(thr_fr, from_=0, to=99, width=4, textvariable=lo_var,
                    command=on_thr, bg=BG, fg=FG, buttonbackground=BG_CARD,
+                   insertbackground=FG, selectbackground=ACCENT,
+                   selectforeground=BG,
                    highlightthickness=0, bd=0, font=(FONT, 9)).pack(side="left",
                                                                     padx=(4, 12))
         tk.Label(thr_fr, text=tr("set_widget_hi"), bg=BG_CARD, fg=FG,
                  font=(FONT, 9)).pack(side="left")
         tk.Spinbox(thr_fr, from_=1, to=100, width=4, textvariable=hi_var,
                    command=on_thr, bg=BG, fg=FG, buttonbackground=BG_CARD,
+                   insertbackground=FG, selectbackground=ACCENT,
+                   selectforeground=BG,
                    highlightthickness=0, bd=0, font=(FONT, 9)).pack(side="left",
                                                                     padx=(4, 0))
         tk.Label(body_s, text=tr("set_widget_hint"), bg=BG_CARD, fg=FG_DIM,
-                 font=(FONT, 8), wraplength=260, justify="left").pack(
+                 font=(FONT, 8), wraplength=int(260 * UI), justify="left").pack(
             anchor="w", padx=10, pady=(3, 0))
 
         # donate
@@ -2354,8 +2734,11 @@ def run_ui():
                           font=(FONT, 10, "bold"), cursor="hand2")
         donate.pack(anchor="w", padx=10, pady=(7, 0))
         donate.bind("<Button-1>", lambda e: webbrowser.open(KOFI_URL))
-        tk.Label(body_s, text="Designed by Alexandru Draghici", bg=BG_CARD,
-                 fg=FG_DIM, font=(FONT, 8)).pack(anchor="w", padx=10)
+        tk.Label(body_s,
+                 text=f"Claude Usage Widget v{APP_VERSION}"
+                      " · Designed by Alexandru Draghici",
+                 bg=BG_CARD, fg=FG_DIM, font=(FONT, 8)).pack(anchor="w",
+                                                             padx=10)
 
         tk.Frame(body_s, bg=BG_CARD, height=8).pack()
 
@@ -2411,9 +2794,9 @@ def run_ui():
     # ---------- 5h window ----------
     c_block, blk_hdr = card(tr("block_card"))
     blk_main, blk_reset = row(c_block, "—", "", big=True)
-    bar_bg = tk.Frame(c_block, bg=BAR, height=7)
+    bar_bg = tk.Frame(c_block, bg=BAR, height=BARH)
     bar_bg.pack(fill="x", padx=10, pady=(5, 2))
-    bar_fg = tk.Frame(bar_bg, bg=GOOD, height=7, width=0)
+    bar_fg = tk.Frame(bar_bg, bg=GOOD, height=BARH, width=0)
     bar_fg.place(x=0, y=0, relheight=1)
     blk_sub, blk_burn = row(c_block)
     spacer(c_block)
@@ -2421,11 +2804,22 @@ def run_ui():
     # ---------- 7-day window ----------
     c_week, _ = card(tr("week_card"))
     wk_main, wk_reset = row(c_week, "—", "", big=True)
-    wbar_bg = tk.Frame(c_week, bg=BAR, height=7)
+    wbar_bg = tk.Frame(c_week, bg=BAR, height=BARH)
     wbar_bg.pack(fill="x", padx=10, pady=(5, 2))
-    wbar_fg = tk.Frame(wbar_bg, bg=GOOD, height=7, width=0)
+    wbar_fg = tk.Frame(wbar_bg, bg=GOOD, height=BARH, width=0)
     wbar_fg.place(x=0, y=0, relheight=1)
     wk_sub, wk_right = row(c_week)
+    # per-model weekly split: Fable always shown; Opus/Sonnet when reported.
+    # Font 8 + trimming keeps the row inside the card width (a wider row
+    # would grow the whole pack-propagated window)
+    wk_split_row = tk.Frame(c_week, bg=BG_CARD)
+    wk_split_row.pack(fill="x", padx=10, pady=(1, 0))
+    wk_fable = tk.Label(wk_split_row, text="", bg=BG_CARD, fg=FG_DIM,
+                        font=(FONT, 8))
+    wk_fable.pack(side="left")
+    wk_models = tk.Label(wk_split_row, text="", bg=BG_CARD, fg=FG_DIM,
+                         font=(FONT, 8))
+    wk_models.pack(side="right")
     spacer(c_week)
 
     # ---------- sessions (active ⇄ idle) ----------
@@ -2450,13 +2844,33 @@ def run_ui():
     spacer(c_tot)
 
     # ---------- tools ----------
+    def flash_label(label, text, color, ms=1800):
+        """Temporarily replace a label's text/color, then restore. Rapid
+        re-flashes cancel the pending restore and keep the ORIGINAL text,
+        so a second click can never 'restore' the feedback message itself."""
+        pending = getattr(label, "_flash_id", None)
+        if pending is not None:
+            try:
+                label.after_cancel(pending)
+            except Exception:
+                pass
+        else:
+            label._flash_orig = (label.cget("text"), label.cget("fg"))
+
+        def back():
+            label._flash_id = None
+            try:
+                label.config(text=label._flash_orig[0],
+                             fg=label._flash_orig[1])
+            except Exception:
+                pass
+        label.config(text=text, fg=color)
+        label._flash_id = label.after(ms, back)
+
     def copy_text(text, label, ok_msg=None):
         root.clipboard_clear()
         root.clipboard_append(text)
-        old = label.cget("text")
-        old_fg = label.cget("fg")
-        label.config(text=ok_msg or tr("copied_term"), fg=GOOD)
-        label.after(1800, lambda: label.config(text=old, fg=old_fg))
+        flash_label(label, ok_msg or tr("copied_term"), GOOD)
 
     c_tools, _ = card(tr("tools_card"))
 
@@ -2541,9 +2955,24 @@ def run_ui():
     footer = tk.Label(root, text="", bg=BG, fg=FOOTER_FG, font=(FONT, 7))
     footer.pack(pady=(0, 6))
 
-    # footer countdown: seconds until the next AUTO refresh, so you know when
-    # it's pointless to hit ⟳. A manual refresh does NOT reschedule, so it
-    # leaves next_at pointing at the still-pending auto refresh.
+    # debounced config writes: sliders / wheel-resize / drags fire dozens of
+    # times per second — coalesce them into one atomic save
+    save_timer = {"id": None}
+
+    def save_config_debounced(delay=600):
+        if save_timer["id"] is not None:
+            try:
+                root.after_cancel(save_timer["id"])
+            except Exception:
+                pass
+
+        def _flush():
+            save_timer["id"] = None
+            save_config(cfg)
+        save_timer["id"] = root.after(delay, _flush)
+
+    # footer countdown: seconds until the next AUTO refresh (a manual ⟳/F5
+    # restarts the interval, so the counter resets with it)
     next_at = {"t": None, "id": None}
     footer_base = {"text": ""}
 
@@ -2577,18 +3006,33 @@ def run_ui():
     def copy_session_id(sid, label):
         copy_text(sid, label, ok_msg=tr("copied"))
 
-    def focus_terminal(s, lbl):
-        """Double-click on a session name -> bring its terminal to the front."""
-        try:
-            hwnd = find_terminal_hwnd(s["file"])
+    def focus_terminal(s, lbl=None):
+        """Double-click on a session name -> bring its terminal to the front.
+        The window/process sweep runs on a worker thread so the click never
+        stalls the UI; SetForegroundWindow still succeeds because our process
+        is the foreground one at click time."""
+        def work():
+            hwnd = None
+            try:
+                hwnd = find_terminal_hwnd(s["file"])
+            except Exception:
+                hwnd = None
             if hwnd:
-                _bring_to_front(hwnd)
+                try:
+                    _bring_to_front(hwnd)
+                    return
+                except Exception:
+                    pass
+            if lbl is None:
                 return
-        except Exception:
-            pass
-        old, old_fg = lbl.cget("text"), lbl.cget("fg")
-        lbl.config(text=tr("term_notfound"), fg=WARN)
-        lbl.after(1800, lambda: lbl.config(text=old, fg=old_fg))
+
+            def notfound():
+                flash_label(lbl, tr("term_notfound"), WARN)
+            try:
+                root.after(0, notfound)
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     # Anti-flicker: rows are created once and recycled. A refresh only calls
     # .config() on existing labels (no repaint storm); rows are packed /
@@ -2685,7 +3129,7 @@ def run_ui():
         if sess_state["mode"] == "active":
             sess_hdr.config(text=tr("sess_card", n=len(act)))
             sess_toggle.config(text=tr("toggle_idle", n=len(idl)))
-            render_sessions(act)
+            render_sessions(act[:4])
         else:
             sess_hdr.config(text=tr("idle_card", n=len(idl)))
             sess_toggle.config(text=tr("toggle_active", n=len(act)))
@@ -2705,10 +3149,13 @@ def run_ui():
         except Exception:
             pass
 
-    toasts = []
+    toast_slots = set()
 
-    def show_toast(project, body_txt, color):
-        """Peon-style popup, bottom-right of the screen, auto-dismiss."""
+    def show_toast(project, body_txt, color, on_click=None):
+        """Peon-style popup, bottom-right of the app's monitor, auto-dismiss.
+        Slots are allocated lowest-free (not len()), so a new toast can never
+        be drawn on top of a live one after an earlier one closed. Clicking
+        runs on_click (e.g. jump to the terminal), then dismisses."""
         if not cfg.get("notifications", True):
             return
         try:
@@ -2723,24 +3170,43 @@ def run_ui():
             tk.Label(inner, text=body_txt, bg=TOAST_BG, fg=FG,
                      font=(FONT, 9)).pack(anchor="w", padx=10, pady=(0, 7))
             t.update_idletasks()
-            tw = max(230, t.winfo_reqwidth())
+            tw = max(int(230 * UI), t.winfo_reqwidth())
             th = t.winfo_reqheight()
-            sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-            slot = len(toasts)
-            t.geometry(f"{tw}x{th}+{sw - tw - 16}+{sh - 70 - (slot + 1) * (th + 8)}")
-            toasts.append(t)
+            try:
+                import ctypes
+                wa = _work_area_for(
+                    ctypes.windll.user32.GetParent(root.winfo_id()))
+            except Exception:
+                wa = None
+            right, bottom = ((wa[2], wa[3]) if wa else
+                             (root.winfo_screenwidth(),
+                              root.winfo_screenheight() - int(60 * UI)))
+            slot = 0
+            while slot in toast_slots:
+                slot += 1
+            toast_slots.add(slot)
+            m = int(12 * UI)
+            t.geometry(f"{tw}x{th}+{right - tw - m}"
+                       f"+{bottom - m - (slot + 1) * (th + int(8 * UI))}")
 
             def close(_=None):
-                if t in toasts:
-                    toasts.remove(t)
+                toast_slots.discard(slot)
                 try:
                     t.destroy()
                 except Exception:
                     pass
-            t.bind("<Button-1>", close)
-            inner.bind("<Button-1>", close)
+
+            def clicked(_=None):
+                if on_click is not None:
+                    try:
+                        on_click()
+                    except Exception:
+                        pass
+                close()
+            t.bind("<Button-1>", clicked)
+            inner.bind("<Button-1>", clicked)
             for ch in inner.winfo_children():
-                ch.bind("<Button-1>", close)
+                ch.bind("<Button-1>", clicked)
             t.after(8000, close)
         except Exception:
             pass
@@ -2754,11 +3220,13 @@ def run_ui():
             if old is not None and old != new:
                 if new == "answered" and old in ("thinking", "needs_you"):
                     show_toast(s["project"], tr("toast_answered"),
-                               ST_COLOR["answered"])
+                               ST_COLOR["answered"],
+                               on_click=lambda s=s: focus_terminal(s))
                     beep()
                 elif new == "needs_you" and old == "thinking":
                     show_toast(s["project"], tr("toast_needs"),
-                               ST_COLOR["needs_you"])
+                               ST_COLOR["needs_you"],
+                               on_click=lambda s=s: focus_terminal(s))
                     beep()
             prev[s["id"]] = new
         live = {s["id"] for s in sessions}
@@ -2772,6 +3240,8 @@ def run_ui():
             changed = False
             for s in sess_state["active"]:
                 new = session_status(s["file"])
+                if new is None:         # transient read error: keep last
+                    continue
                 if new != s["status"]:
                     s["status"], changed = new, True
             if changed:
@@ -2782,16 +3252,57 @@ def run_ui():
             pass
         root.after(STATUS_POLL_SECONDS * 1000, poll_status)
 
+    refresh_state = {"busy": False}
+
     def refresh(manual=False):
-        try:
+        """Kick off a stats refresh on a worker thread. compute_stats does
+        network I/O (8s timeout), a transcript scan and a process sweep —
+        far too heavy for the Tk main thread. All widget updates happen back
+        on the main thread in apply_stats, and the timer chain is re-armed
+        in a finally so no failure can ever kill the auto-refresh loop."""
+        if refresh_state["busy"]:
             if manual:
-                _official_cache["ts"] = 0
-            st = compute_stats()
-        except Exception as ex:
+                # honor the click when the in-flight refresh completes
+                refresh_state["pending_manual"] = True
+            else:
+                arm_next_refresh()          # keep the chain alive, skip a tick
+            return
+        refresh_state["busy"] = True
+        if manual:
+            _official_cache["ts"] = 0
+
+        def work():
+            try:
+                st, err = compute_stats(), None
+            except Exception as ex:
+                st, err = None, ex
+
+            def done():
+                refresh_state["busy"] = False
+                try:
+                    if err is not None:
+                        set_footer(f"{tr('error')}: {err}")
+                    else:
+                        try:
+                            apply_stats(st)
+                        except Exception as ex2:
+                            set_footer(f"{tr('error')}: {ex2}")
+                finally:
+                    arm_next_refresh()
+                    if refresh_state.pop("pending_manual", None):
+                        root.after(0, lambda: refresh(manual=True))
+            try:
+                root.after(0, done)
+            except Exception:                # Tk gone (shutdown mid-fetch)
+                refresh_state["busy"] = False
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except Exception as ex:              # can't start new thread
+            refresh_state["busy"] = False
             set_footer(f"{tr('error')}: {ex}")
             arm_next_refresh()
-            return
 
+    def apply_stats(st):
         # tool detection status
         tools = st.get("tools") or {}
         h1.config(text=f"claude-monitor · "
@@ -2818,17 +3329,16 @@ def run_ui():
             blk_main.config(text=tr("no_data"), fg=FG_DIM)
             blk_sub.config(text=tr("run_once"))
             set_footer(f"{CLAUDE_DIR} — {tr('empty_dir')}")
-            arm_next_refresh()
             return
 
         b = st["block"]
         src = (b or {}).get("source")
         if src == "official_cached":
             tag = tr("official_cached")
-        elif st["official"] is not None:
-            tag = tr("official_tag")
+        elif src == "official":     # keyed on the BLOCK's source: an OK API
+            tag = tr("official_tag")  # reply w/o five_hour is still local data
         else:
-            tag = tr("local_tag", err=st["official_error"])
+            tag = tr("local_tag", err=st["official_error"] or tr("no_data"))
         blk_hdr.config(text=tr("block_card") + "  ·  " + tag)
         if b:
             if b["pct"] is not None:
@@ -2845,7 +3355,7 @@ def run_ui():
             blk_reset.config(text=tr("reset", t=f"{b['reset_at']:%H:%M}")
                                   if b["reset_at"] else "")
             blk_sub.config(text=tr("left", t=fmt_time_left(b["mins_left"]))
-                                if b["mins_left"] else "")
+                                if b["mins_left"] is not None else "")
             blk_burn.config(text=f"{fmt_tok(int(b['burn_per_min']))}/min"
                                  if b["burn_per_min"] else "")
         else:
@@ -2898,9 +3408,13 @@ def run_ui():
             wbar_fg.config(bg=col)
             wbar_fg.place_configure(width=int(ww * min(w["pct"], 100) / 100))
             if w["reset_at"]:
-                mins = (w["reset_at"] - st["now"]).total_seconds() / 60
-                wk_reset.config(text=tr("reset", t=f"{w['reset_at']:%a %H:%M}"))
+                mins = max(0, (w["reset_at"] - st["now"]).total_seconds() / 60)
+                wk_reset.config(text=tr(
+                    "reset", t=f"{_dow(w['reset_at'])} {w['reset_at']:%H:%M}"))
                 wk_sub.config(text=tr("left", t=fmt_time_left(mins)))
+            else:                       # don't leave a stale countdown behind
+                wk_reset.config(text="")
+                wk_sub.config(text="")
         else:
             wk_main.config(text=f"{fmt_tok(w['tokens'])} tok", fg=FG)
             wbar_fg.place_configure(width=0)
@@ -2908,8 +3422,42 @@ def run_ui():
             wk_sub.config(text="")
         wk_right.config(text=f"{fmt_tok(w['tokens'])} tok · ~${w['cost']:.2f}")
 
+        # per-model weekly split. Fable, in order of data quality:
+        #   official API bucket > local transcript estimate > a true "0%"
+        #   (API replied, no bucket, no local Fable usage) > "—" (no data
+        #   at all — never claim 0% when we simply don't know)
+        parts = []
+        if w.get("opus_pct") is not None:
+            parts.append(f"Opus {w['opus_pct']:.0f}%")
+        if w.get("sonnet_pct") is not None:
+            parts.append(f"Sonnet {w['sonnet_pct']:.0f}%")
+        wk_models.config(text=" · ".join(parts))
+        fp_ = w.get("fable_pct")
+        if fp_ is not None and fp_ > 0:
+            wk_fable.config(text=f"Fable {fp_:.0f}%", fg=pct_color(fp_))
+        elif w.get("fable_local_tok"):
+            txt = tr("fable_local", p=f"{w['fable_local_share']:.0f}",
+                     t=fmt_tok(w["fable_local_tok"]))
+            if parts:               # both sides present: keep the row narrow
+                txt = txt.split(" · ")[0]
+            wk_fable.config(text=txt, fg=FG)
+        elif w.get("official_ok"):
+            wk_fable.config(text=tr("fable_zero"), fg=FG_DIM)
+        else:
+            wk_fable.config(text="Fable —", fg=FG_DIM)
+
         sess_state["active"] = st["sessions"]
         sess_state["idle"] = st.get("idle_sessions") or []
+        for s_ in sess_state["active"]:
+            # the worker's status snapshot can be seconds old by now; a stale
+            # value would roll prev[] back and make the 5s poll re-fire the
+            # SAME answered/needs-you toast. Re-read on the main thread (one
+            # cheap 64KB tail per active session — same cost as one poll tick).
+            fresh = session_status(s_["file"])
+            if fresh is not None:
+                s_["status"] = fresh
+            elif s_["status"] is None:  # transient read error: keep the last
+                s_["status"] = sess_state["prev"].get(s_["id"], "thinking")
         check_transitions(sess_state["active"])
         update_sessions_card()
 
@@ -2926,27 +3474,69 @@ def run_ui():
 
         set_footer(tr("updated", t=f"{datetime.now():%H:%M:%S}",
                       d=f"{st['first_day']:%d.%m.%Y}"))
-        arm_next_refresh()
 
     root.update_idletasks()
     root.minsize(W, 1)
     enable_taskbar()
     setup_tray()
-    refresh()
+    root.protocol("WM_DELETE_WINDOW", quit_app)   # taskbar Close / Alt+F4
+    set_footer("…")
+    root.after(50, refresh)         # paint first, then load (no frozen window)
     root.after(STATUS_POLL_SECONDS * 1000, poll_status)
     poll_status_page()
     tick_footer()
     if cfg.get("widget_shown"):
         root.after(200, mini_show)
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        # the pystray win32 thread is NON-daemon: without stop() the process
+        # would hang forever after mainloop exits, whatever the exit path
+        try:
+            if tray["icon"]:
+                tray["icon"].stop()
+        except Exception:
+            pass
 
 
 # ----------------------------------------------------------------------
 
 if __name__ == "__main__":
     load_config()  # sets LANG
-    if "--stats" in sys.argv:
+    if "--version" in sys.argv:
+        msg = f"Claude Usage Widget v{APP_VERSION}"
+        try:
+            print(msg)
+        except Exception:
+            pass
+        # the packaged exe is a GUI-subsystem binary: print() goes nowhere,
+        # so show a small dialog instead of silently exiting
+        if os.name == "nt" and (getattr(sys, "frozen", False)
+                                or sys.stdout is None):
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, msg,
+                                                 "Claude Usage Widget", 0x40)
+            except Exception:
+                pass
+    elif "--stats" in sys.argv or "--stats-full" in sys.argv:
         st = compute_stats()
+        # --stats masks identifiers so the output is safe to paste in a bug
+        # report; --stats-full keeps everything (local debugging)
+        if "--stats-full" not in sys.argv:
+            acc = st.get("account")
+            if acc:
+                def mask(s):
+                    return (s[:2] + "***@" + s.split("@")[-1]
+                            if "@" in s else s)
+                email = acc.get("email") or ""
+                acc["email"] = mask(email) if email else "***"
+                acc["org"] = mask(acc.get("org") or "")
+                acc["uuid"] = "…" + (acc.get("uuid") or "")[-4:]
+            for s in (st.get("sessions") or []) + (st.get("idle_sessions") or []):
+                s["id"] = s["id"][:8] + "…"
+                s.pop("file", None)
+
         def default(o):
             if isinstance(o, datetime):
                 return o.isoformat()

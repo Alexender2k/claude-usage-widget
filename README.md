@@ -1,6 +1,10 @@
-# Claude Usage Widget v4 (Windows)
+# Claude Usage Widget (Windows)
 
 Floating desktop dashboard showing your Claude Code usage (Pro/Max plan).
+Current version: **v4.3.0** — shown in ⚙ Settings and in the exe's
+Properties → Details; `ClaudeUsageWidget.exe --version` pops a small dialog
+(`python claude_usage_widget.pyw --version` prints to the console).
+DPI-aware (crisp at 125/150% display scaling) and single-instance.
 
 ## Language
 Six languages: **English, Français, Deutsch, Italiano, Español, Română**.
@@ -23,7 +27,13 @@ If you find this useful, you can support development with a coffee:
   burn rate. Card title shows the source: "OFFICIAL ANTHROPIC ✓" or
   "local estimate (reason)". Official data is fetched at most every 5 min
   (Anthropic rate-limits this endpoint).
-- **7-DAY WINDOW** — official weekly percentage + reset, local tokens, cost.
+- **7-DAY WINDOW** — official weekly percentage + reset, local tokens, cost,
+  plus a per-model split row. **Fable** is always shown, best data first:
+  the official API bucket when reported (colored like the other usage
+  percentages), otherwise a **local estimate** from your transcripts
+  ("Fable ≈N% of 7-day tokens"), a plain "Fable usage: 0%" only when the
+  API replied and no Fable usage exists anywhere, and "Fable —" when there
+  is no data at all. Opus/Sonnet percentages appear when reported.
 - **ACTIVE SESSIONS (TERMINAL)** — every terminal that wrote in the last
   10 minutes: project, tokens, model, session ID.
   **Double-click the ID to copy it** ("copied ✓").
@@ -137,8 +147,9 @@ right-click → "Exit" to quit.
   = history only (terminal closed, headless/SDK run, or an old session id
   left behind by /clear) — double-click can't raise those.
 - Peon-style toasts pop up bottom-right (with a sound) when a working
-  terminal delivers its answer or gets blocked waiting for approval.
-  Disable via `"notifications": false` / `"notify_sound": false` in
+  terminal delivers its answer or gets blocked waiting for approval —
+  **click the toast to jump straight to that terminal**. Disable via
+  `"notifications": false` / `"notify_sound": false` in
   `claude_widget_config.json`.
 - Usage toasts: one at every 5% of the 5-hour window consumed, and at
   every 1% once usage passes 90% (granularity bounded by the official
@@ -157,7 +168,8 @@ session content, ever):
   (the CLI refreshes its own token), then press ⟳.
 - "API rate-limited": normal if you press ⟳ repeatedly; recovers by itself.
 - "not logged in": run `/login` in Claude Code.
-- Console test: `python claude_usage_widget.pyw --stats`
+- Console test: `python claude_usage_widget.pyw --stats` (identifiers are
+  masked so the output is safe to share; `--stats-full` keeps them).
 - **`build_exe.bat` runs but produces no `dist` folder and no .exe**: the
   `.bat` must have **Windows (CRLF)** line endings. If it was saved with
   Unix (LF) endings, `cmd.exe` mis-parses the multi-line PyInstaller command
@@ -185,8 +197,10 @@ it on trust. No API keys are embedded in the build.
    percentages (same endpoint as `/usage`).
 2. `status.claude.com/api/v2/summary.json` — no authentication, **no
    personal data**, just the public service status.
-3. `npx ccusage` — only if you open the extended panel; a local subprocess,
-   no token involved.
+3. `npx ccusage@<pinned version>` — only if you open the extended panel.
+   npm downloads the (version-pinned) ccusage package from
+   registry.npmjs.org and runs it locally; it reads the same local
+   transcripts, no token involved.
 
 No telemetry, no analytics, no third-party servers. Tokens and session
 content are never displayed or transmitted.
