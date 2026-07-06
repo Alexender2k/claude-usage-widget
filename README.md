@@ -1,5 +1,7 @@
 # Claude Usage Widget (Windows)
 
+<img width="370" height="655" alt="image" src="https://github.com/user-attachments/assets/728f44d8-f6d8-4e21-b2f3-cc95956dbd91" />
+
 Floating desktop dashboard showing your Claude Code usage (Pro/Max plan).
 Current version: **v4.3.0** — shown in ⚙ Settings and in the exe's
 Properties → Details; `ClaudeUsageWidget.exe --version` pops a small dialog
@@ -90,6 +92,8 @@ can tell when a manual refresh is pointless.
 - **Esc** — minimize to the tray.
 
 ## Mini-widget (desktop gauge)
+<img width="117" height="117" alt="image" src="https://github.com/user-attachments/assets/4196817f-adc4-4a46-b2ba-ebfc032a6578" />
+
 A small round always-on-top gauge, summonable from the **◔** button next to
 ⚙ (or the "Show mini-widget" toggle in settings). It shows the 5-hour
 window % big in the center (colored green→amber→red by your thresholds),
@@ -103,12 +107,15 @@ page). It is its own window, so closing it leaves the main widget running.
 - **Double-click** brings the main window to the front;
   **middle-click** tucks the main window away into the tray.
 - **Ctrl + mouse-wheel** resizes it (0.7×–1.4×, persisted).
-- The lower **pin** toggles always-on-top (its color reflects the state);
-  the **×** (or **Esc** after clicking it) hides it — the main app stays up.
+- The **pin** (upper-left, under the chip) toggles always-on-top (its color
+  reflects the state); the **×** (upper-right, or **Esc** after clicking the
+  gauge) hides it — the main app stays up.
 - Thresholds (green-below / red-above) live in the ⚙ Widget section;
   everything (size, position, pin, thresholds, shown/hidden) is persisted
   and restored. Rendered with antialiased per-pixel alpha (a layered
   window), so the round edge is smooth over any desktop.
+
+<img width="297" height="540" alt="image" src="https://github.com/user-attachments/assets/c7187c84-89ae-48b5-93f8-dc0d742d81b8" />
 
 **Settings (⚙)**: opacity (live slider), always-on-top, show in taskbar,
 toast notifications on/off, notification sound, usage alerts, window-end
