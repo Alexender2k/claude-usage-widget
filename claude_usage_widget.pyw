@@ -1841,6 +1841,15 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     if pct5:
         d.arc([cx - rr, cx - rr, cx + rr, cx + rr], -90,
               -90 + 360 * min(pct5, 100) / 100, fill=col, width=w)
+    # inner ring: the 7-DAY fill, in the same color the main window's weekly
+    # progress bar uses (outer ring stays the 5-hour window)
+    col7 = _grad_color(pct7, lo, hi) if pct7 is not None else dim
+    rr2, w2 = big * 0.365, int(big * 0.034)
+    d.arc([cx - rr2, cx - rr2, cx + rr2, cx + rr2], 0, 360,
+          fill=track, width=w2)
+    if pct7:
+        d.arc([cx - rr2, cx - rr2, cx + rr2, cx + rr2], -90,
+              -90 + 360 * min(pct7, 100) / 100, fill=col7, width=w2)
     d.ellipse([m / 2, m / 2, big - m / 2, big - m / 2], outline=col,
               width=int(big * 0.012))
     # status chip
@@ -1883,8 +1892,7 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     d.line([ccx, ccy, ccx + cr * 0.5, ccy], fill=dim, width=lw)
     d.text((start + cr * 2 + big * 0.018 - bbt[0], cy_time - th / 2 - bbt[1]),
            txt, font=SEMI, fill=dim)
-    # 7-day pct, colored by the same thresholds as the main UI
-    col7 = _grad_color(pct7, lo, hi) if pct7 is not None else dim
+    # 7-day pct label, same color as the inner ring
     s7 = f"7D  {int(round(pct7))}%" if pct7 is not None else "7D  —"
     bb7 = d.textbbox((0, 0), s7, font=SM)
     d.text((cx - (bb7[2] - bb7[0]) / 2, cy_7d - (bb7[3] - bb7[1]) / 2 - bb7[1]),
@@ -2531,7 +2539,11 @@ def run_ui():
             w.bind("<Button-1>", mini_on_press)
             w.bind("<B1-Motion>", mini_on_motion)
             w.bind("<ButtonRelease-1>", mini_on_release)
-            w.bind("<Button-2>", lambda e: show_window())   # middle-click
+            # double-click (not on pin/close/chip) -> raise the main window;
+            # middle-click -> tuck the main window away into the tray
+            w.bind("<Double-Button-1>",
+                   lambda e: show_window() if mini_hit(e) is None else None)
+            w.bind("<Button-2>", lambda e: hide_to_tray())
             w.bind("<MouseWheel>", mini_on_wheel)
             w.bind("<Escape>", lambda e: mini_hide())
         mini["shown"] = True

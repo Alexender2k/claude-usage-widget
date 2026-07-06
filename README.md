@@ -96,8 +96,12 @@ window % big in the center (colored green→amber→red by your thresholds),
 a progress ring, the time left until reset, the 7-day %, and a "Claude"
 status chip whose dot reflects service health (click it to open the status
 page). It is its own window, so closing it leaves the main widget running.
+- Two progress rings: the **outer ring is the 5-hour window**, the **inner
+  ring is the 7-day window**, each colored exactly like the corresponding
+  progress bar in the main window.
 - **Drag** anywhere to move; it stays exactly where you drop it (persisted).
-- **Middle-click** brings the main window to the front.
+- **Double-click** brings the main window to the front;
+  **middle-click** tucks the main window away into the tray.
 - **Ctrl + mouse-wheel** resizes it (0.7×–1.4×, persisted).
 - The lower **pin** toggles always-on-top (its color reflects the state);
   the **×** (or **Esc** after clicking it) hides it — the main app stays up.
