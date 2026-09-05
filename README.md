@@ -301,7 +301,12 @@ session content, ever):
   mini-widget state (shown, position, size, pin, thresholds) and the
   terminal-grid target (`grid_monitor`, `grid_cols`, `grid_gap`).
 - `claude_widget_state.json` — the last seen 5-hour window (percentage +
-  reset time), so the card keeps counting down when no terminal is active.
+  reset time), so the card keeps counting down when no terminal is active,
+  plus observed session close times and the assigned identity colors.
+- `claude_widget_cache.pkl` — the incremental transcript-parse cache
+  (per-file offsets and parsed usage entries), so a fresh start or a
+  `--grid` / `--stats` run is instant instead of re-parsing hundreds of MB
+  of history; safe to delete (it just rebuilds).
 
 ## Troubleshooting
 - "token expired — open Claude Code once": start `claude` in a terminal

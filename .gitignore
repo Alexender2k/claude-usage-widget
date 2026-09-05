@@ -8,6 +8,7 @@ __pycache__/
 # Runtime files (created next to the exe/script at run time)
 claude_widget_config.json
 claude_widget_state.json
+claude_widget_cache.pkl
 
 # Built binaries / packaged archives — publish these via GitHub Releases.
 # (Delete the next two lines if you'd rather commit the exe into the repo.)

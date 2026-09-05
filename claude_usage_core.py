@@ -39,6 +39,8 @@ CONFIG_FILE = APP_DIR / "claude_widget_config.json"
 FALLBACK_CONFIG = Path.home() / ".claude_widget_config.json"  # if APP_DIR is read-only
 STATE_FILE = APP_DIR / "claude_widget_state.json"             # remembered 5h window
 FALLBACK_STATE = Path.home() / ".claude_widget_state.json"
+CACHE_FILE = APP_DIR / "claude_widget_cache.pkl"    # parsed-transcript cache
+FALLBACK_CACHE = Path.home() / ".claude_widget_cache.pkl"
 
 ICON_NAME = "claude_usage_widget.ico"
 
@@ -58,7 +60,10 @@ CLAUDE_DIR = CONFIG_HOME / "projects"
 CREDENTIALS_FILE = CONFIG_HOME / ".credentials.json"
 SETTINGS_FILE = CONFIG_HOME / "settings.json"
 SESSIONS_DIR = CONFIG_HOME / "sessions"      # live registry of open sessions
-CLAUDE_JSON = Path.home() / ".claude.json"
+# Claude Code keeps .claude.json inside CLAUDE_CONFIG_DIR when that is set
+CLAUDE_JSON = (Path(os.environ["CLAUDE_CONFIG_DIR"]) / ".claude.json"
+               if os.environ.get("CLAUDE_CONFIG_DIR")
+               else Path.home() / ".claude.json")
 
 REFRESH_SECONDS = 30      # UI / local data refresh
 OFFICIAL_REFRESH = 300    # official API: max once per 5 min (anti-429)
@@ -76,15 +81,31 @@ STATUSPAGE_REFRESH = 60   # status.claude.com poll: once per minute
 STATUSPAGE_URL = "https://status.claude.com"
 KOFI_URL = "https://ko-fi.com/alexandrudraghici"
 
-# Indicative USD prices / 1M tokens (estimates only)
-PRICING = {
-    "opus":   {"in": 15.0, "out": 75.0, "cache_w": 18.75, "cache_r": 1.50},
-    "sonnet": {"in": 3.0,  "out": 15.0, "cache_w": 3.75,  "cache_r": 0.30},
-    "haiku":  {"in": 1.0,  "out": 5.0,  "cache_w": 1.25,  "cache_r": 0.10},
-    # Fable/Mythos public pricing isn't published; approximate with Opus
-    # (a Mythos-class tier above Opus) so cost estimates don't undercount
-    "fable":  {"in": 15.0, "out": 75.0, "cache_w": 18.75, "cache_r": 1.50},
-}
+# Indicative USD prices / 1M input/output tokens (estimates only; cache
+# write = 1.25x input, cache read = 0.1x input). VERSION-aware: Opus 4.5
+# cut Opus from 15/75 to 5/25 and Sonnet 5 cut Sonnet from 3/15 to 2/10 —
+# pricing by family alone overcounted heavy Opus 4.8/5 use by ~3x.
+def _model_prices(model):
+    m = (model or "").lower()
+    if "fable" in m or "mythos" in m:
+        i, o = 10.0, 50.0
+    elif "haiku" in m:
+        i, o = 1.0, 5.0
+    elif "opus" in m:
+        g = re.search(r"opus-(\d+)(?:-(\d+))?", m)
+        major = int(g.group(1)) if g else 5
+        minor = int(g.group(2) or 0) if g else 0
+        if minor >= 1000:                    # a date suffix, not a version
+            minor = 0
+        i, o = (15.0, 75.0) if (major, minor) < (4, 5) else (5.0, 25.0)
+    elif "sonnet-5" in m:
+        i, o = 2.0, 10.0
+    else:                                    # sonnet family and unknowns
+        i, o = 3.0, 15.0
+    return {"in": i, "out": o, "cache_w": i * 1.25, "cache_r": i * 0.1}
+
+
+_price_cache = {}
 
 DEFAULT_CONFIG = {"x": 100, "y": 100, "always_on_top": True,
                   "opacity": 0.96, "language": "en", "show_in_taskbar": True,
@@ -1190,6 +1211,8 @@ def _sanitize_config(cfg):
         cfg["language"] = "en"
     if cfg.get("session_label") not in ("title", "folder"):
         cfg["session_label"] = "title"
+    for key in [k for k in cfg if k not in DEFAULT_CONFIG]:
+        del cfg[key]            # keys from old versions never pile up
     if cfg.get("dot_mode") not in ("status", "identity"):
         cfg["dot_mode"] = "status"
     if cfg.get("grid_glide") not in ("off", "line", "arc"):
@@ -1244,9 +1267,7 @@ def detect_tools():
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             s = json.load(f)
-        sl = s.get("statusLine")
-        if sl:
-            statusline = "statusline" in json.dumps(sl).lower()
+        statusline = bool(s.get("statusLine"))
     except Exception:
         pass
     return {"monitor": monitor, "node": node, "statusline": statusline}
@@ -1635,7 +1656,9 @@ def _model_family(model):
 
 
 def _entry_cost(e):
-    p = PRICING[_model_family(e["model"])]
+    p = _price_cache.get(e["model"])
+    if p is None:
+        p = _price_cache[e["model"]] = _model_prices(e["model"])
     return (e["in"] * p["in"] + e["out"] * p["out"]
             + e["cache_w"] * p["cache_w"] + e["cache_r"] * p["cache_r"]) / 1_000_000
 
@@ -1684,10 +1707,58 @@ def _parse_usage_lines(text, project, mtime, fp, keys):
     return out
 
 
+_CACHE_VER = 1
+_cache_state = {"loaded": False, "dirty": False, "saved_at": 0.0}
+
+
+def _load_entries_cache():
+    """Warm _entries_cache/_entries_seen from disk so a fresh process (app
+    start, the --grid / --stats CLI) skips re-parsing hundreds of MB of
+    history. Every cached file is still verified against its current
+    size/mtime by collect_entries, so a stale cache only costs a delta
+    parse — and any load problem just falls back to the full parse."""
+    _cache_state["loaded"] = True
+    import pickle
+    for path in (CACHE_FILE, FALLBACK_CACHE):
+        try:
+            with open(path, "rb") as f:
+                blob = pickle.load(f)
+            if blob.get("v") != _CACHE_VER:
+                continue
+            _entries_cache.update(blob["files"])
+            _entries_seen.update(blob["seen"])
+            return
+        except Exception:
+            continue
+
+
+def save_entries_cache(force=False):
+    """Persist the incremental parse cache (atomic replace, throttled to
+    once per 5 minutes unless forced — e.g. on quit)."""
+    if not _cache_state["dirty"]:
+        return
+    if not force and time.time() - _cache_state["saved_at"] < 300:
+        return
+    import pickle
+    blob = {"v": _CACHE_VER, "files": _entries_cache, "seen": _entries_seen}
+    for path in (CACHE_FILE, FALLBACK_CACHE):
+        try:
+            tmp = str(path) + ".tmp"
+            with open(tmp, "wb") as f:
+                pickle.dump(blob, f, protocol=4)
+            os.replace(tmp, path)
+            _cache_state.update(dirty=False, saved_at=time.time())
+            return
+        except Exception:
+            continue
+
+
 def collect_entries(_rescan=False):
     entries = []
     if not CLAUDE_DIR.exists():
         return entries
+    if not _cache_state["loaded"]:
+        _load_entries_cache()
     live, dirty = set(), False
     for fp in glob.glob(str(CLAUDE_DIR / "**" / "*.jsonl"), recursive=True):
         live.add(fp)
@@ -1724,6 +1795,8 @@ def collect_entries(_rescan=False):
             e["file_mtime"] = st.st_mtime
         c["entries"].extend(
             _parse_usage_lines(text, project, st.st_mtime, fp, c["keys"]))
+        if cut:
+            _cache_state["dirty"] = True
         c["offset"] = start + cut
         # store the CONSUMED size, not the stat size: a final line without a
         # trailing newline stays outside the fast path and is re-tried next
@@ -1736,6 +1809,7 @@ def collect_entries(_rescan=False):
         # other (unchanged, fast-pathed) files — those copies were never
         # cached, so removing keys alone would lose them forever
         dirty = True
+        _cache_state["dirty"] = True
         del _entries_cache[gone]
     if dirty and not _rescan:
         _entries_cache.clear()
@@ -1930,7 +2004,27 @@ def _context_window(model):
     return 1_000_000 if any(k in m for k in _CTX_1M) else 200_000
 
 
+_ctx_cache = {}
+
+
 def context_left_pct(fp):
+    """Cached by (size, mtime): the estimate only changes when the
+    transcript does, so refreshes stop re-reading a 256 KB tail per row."""
+    try:
+        st = os.stat(fp)
+    except OSError:
+        return None
+    c = _ctx_cache.get(fp)
+    if c and c["size"] == st.st_size and c["mtime"] == st.st_mtime:
+        return c["val"]
+    val = _context_left_uncached(fp)
+    if len(_ctx_cache) > 500:
+        _ctx_cache.clear()
+    _ctx_cache[fp] = {"size": st.st_size, "mtime": st.st_mtime, "val": val}
+    return val
+
+
+def _context_left_uncached(fp):
     """Estimated % of the model's context window still free, from the LAST
     main-agent assistant record: its usage (input + cache read + cache
     creation) is the size of the prompt Claude last saw ≈ the current
@@ -2529,6 +2623,7 @@ def compute_stats():
     official, off_err = fetch_official_usage(version)
 
     entries = collect_entries()
+    save_entries_cache()                 # throttled; runs on the worker
     stats = {"ok": bool(entries), "now": now, "account": account,
              "official": official, "official_error": off_err,
              "tools": detect_tools()}
@@ -2596,8 +2691,9 @@ def compute_stats():
 
     local_midnight = datetime.now().astimezone().replace(
         hour=0, minute=0, second=0, microsecond=0)
-    stats["today"] = summarize(
-        [e for e in entries if e["ts"].astimezone() >= local_midnight])
+    midnight_utc = local_midnight.astimezone(timezone.utc)
+    stats["today"] = summarize(          # compare in UTC: one conversion,
+        [e for e in entries if e["ts"] >= midnight_utc])   # not one/entry
     stats["total"] = summarize(entries)
     stats["first_day"] = entries[0]["ts"].astimezone()
 

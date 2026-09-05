@@ -38,7 +38,7 @@ from claude_usage_core import (APP_VERSION, CLAUDE_DIR, CMD_MONITOR,
     _official_cache, _status_cache, compute_stats, fetch_ccusage_daily,
     fetch_claude_status, find_terminal_hwnd, fmt_time_left, fmt_tok,
     grid_terminals, load_config, read_session_registry,
-    recent_session_files, save_config,
+    recent_session_files, save_config, save_entries_cache,
     session_env, login_info, session_info, session_status, tr)
 from claude_usage_win32 import (_acquire_single_instance, _bring_to_front,
     _clamp_to_screen, _layered_blit, _layered_init, _window_title,
@@ -349,7 +349,7 @@ def run_ui():
             webbrowser.open(STATUSPAGE_URL)
         except Exception:
             pass
-    status_dot.bind("<Button-1>", lambda e: (open_status_page(), "break"))
+    status_dot.bind("<Button-1>", lambda e: (open_status_page(), "break")[1])
 
     def status_tip_show(_=None):
         if status_info["tip"] is not None:
@@ -420,7 +420,7 @@ def run_ui():
     def mkbtn(txt, cmd, fg=FG_DIM, size=11):
         b = tk.Label(header, text=txt, bg=BG, fg=fg, font=(FONT, size),
                      cursor="hand2")
-        b.bind("<Button-1>", lambda e: (cmd(), "break"))
+        b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
         b.pack(side="right", padx=3)
         return b
 
@@ -467,6 +467,10 @@ def run_ui():
             try:
                 if tray["icon"]:
                     tray["icon"].stop()
+            except Exception:
+                pass
+            try:
+                save_entries_cache(force=True)   # cold starts stay instant
             except Exception:
                 pass
             root.destroy()
@@ -947,7 +951,7 @@ def run_ui():
         x_btn = tk.Label(hdr_s, text="✕", bg=BG, fg=CLOSE_FG,
                          font=(FONT, 11), cursor="hand2")
         x_btn.pack(side="right")
-        x_btn.bind("<Button-1>", lambda e: (win.destroy(), "break"))
+        x_btn.bind("<Button-1>", lambda e: (win.destroy(), "break")[1])
 
         body_s = tk.Frame(win, bg=BG_CARD)
         body_s.pack(fill="both", expand=True, padx=12, pady=(0, 12))
@@ -1397,11 +1401,11 @@ def run_ui():
 
     r1, l1, h1 = tool_row("📋", tr("tool_monitor"))
     for w_ in (r1, l1, h1):
-        w_.bind("<Button-1>", lambda e: (copy_text(CMD_MONITOR, h1), "break"))
+        w_.bind("<Button-1>", lambda e: (copy_text(CMD_MONITOR, h1), "break")[1])
 
     r2, l2, h2 = tool_row("📋", tr("tool_statusline"))
     for w_ in (r2, l2, h2):
-        w_.bind("<Button-1>", lambda e: (copy_text(CMD_STATUSLINE, h2), "break"))
+        w_.bind("<Button-1>", lambda e: (copy_text(CMD_STATUSLINE, h2), "break")[1])
 
     r3, l3, h3 = tool_row("▸", tr("tool_ext"))
     ext_panel = tk.Frame(c_tools, bg=BG_CARD)
@@ -1460,7 +1464,7 @@ def run_ui():
             ext_panel.pack_forget()
 
     for w_ in (r3, l3, h3):
-        w_.bind("<Button-1>", lambda e: (toggle_ext(), "break"))
+        w_.bind("<Button-1>", lambda e: (toggle_ext(), "break")[1])
 
     footer = tk.Label(root, text="", bg=BG, fg=FOOTER_FG, font=(FONT, 7))
     footer.pack(pady=(0, 6))
@@ -1927,7 +1931,7 @@ def run_ui():
         sess_state["mode"] = order[(order.index(sess_state["mode"]) + 1)
                                    % len(order)]
         update_sessions_card()
-    sess_toggle.bind("<Button-1>", lambda e: (toggle_sessions(), "break"))
+    sess_toggle.bind("<Button-1>", lambda e: (toggle_sessions(), "break")[1])
 
     def beep():
         if not cfg.get("notify_sound", True):
