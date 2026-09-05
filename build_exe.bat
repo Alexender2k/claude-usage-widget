@@ -7,11 +7,15 @@ echo   Claude Usage Widget  -  portable .exe build
 echo  ============================================
 echo.
 
-rem -- this .bat must sit NEXT TO claude_usage_widget.pyw (+ the .ico) --
+rem -- this .bat must sit NEXT TO claude_usage_widget.pyw, its two modules
+rem    (claude_usage_core.py, claude_usage_win32.py) and the .ico --
 cd /d "%~dp0"
-if not exist "claude_usage_widget.pyw" (
-    echo [ERROR] claude_usage_widget.pyw not found next to this .bat
-    pause & exit /b 1
+for %%F in (claude_usage_widget.pyw claude_usage_core.py claude_usage_win32.py) do (
+    if not exist "%%F" (
+        echo [ERROR] %%F not found next to this .bat - keep the three source
+        echo         files together ^(PyInstaller bundles the modules into the exe^).
+        pause & exit /b 1
+    )
 )
 
 rem -- a running widget locks ClaudeUsageWidget.exe: the final replace fails --

@@ -2,8 +2,8 @@
 # (PyInstaller --version-file). Shows in: right-click exe -> Properties -> Details.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(4, 3, 0, 0),
-    prodvers=(4, 3, 0, 0),
+    filevers=(4, 4, 0, 0),
+    prodvers=(4, 4, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,13 +17,13 @@ VSVersionInfo(
         '040904B0',
         [
           StringStruct('CompanyName', 'Alexandru Draghici'),
-          StringStruct('FileDescription', 'Claude Usage Widget - floating desktop dashboard for Claude Code usage (Pro/Max): official 5-hour and 7-day windows, terminal sessions, service status and a round desktop mini-widget.'),
-          StringStruct('FileVersion', '4.3.0.0'),
+          StringStruct('FileDescription', 'Claude Usage Widget - floating desktop dashboard for Claude Code usage (Pro/Max): official 5-hour and 7-day windows, terminal sessions, service status, a round desktop mini-widget and a one-click terminal grid.'),
+          StringStruct('FileVersion', '4.4.0.0'),
           StringStruct('InternalName', 'ClaudeUsageWidget'),
           StringStruct('LegalCopyright', '(C) 2026 Alexandru Draghici - GNU GPLv3'),
           StringStruct('OriginalFilename', 'ClaudeUsageWidget.exe'),
           StringStruct('ProductName', 'Claude Usage Widget'),
-          StringStruct('ProductVersion', '4.3.0.0')
+          StringStruct('ProductVersion', '4.4.0.0')
         ]
       )
     ]),
