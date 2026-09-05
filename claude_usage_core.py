@@ -124,6 +124,8 @@ DEFAULT_CONFIG = {"x": 100, "y": 100, "always_on_top": True,
                   "grid_glide": "off", "grid_fx": False,
                   # system-wide hotkey that triggers the grid ("" = none)
                   "grid_hotkey": "",
+                  # mini-gauge center value: right-click cycles 5h/fable/7d
+                  "gauge_view": "5h",
                   # session rows: "title" (AI conversation title, like the
                   # terminal title) or "folder" (project folder); F3 toggles
                   "session_label": "title",
@@ -1217,6 +1219,8 @@ def _sanitize_config(cfg):
         cfg["dot_mode"] = "status"
     if cfg.get("grid_glide") not in ("off", "line", "arc"):
         cfg["grid_glide"] = "off"
+    if cfg.get("gauge_view") not in ("5h", "fable", "7d"):
+        cfg["gauge_view"] = "5h"
     if not isinstance(cfg.get("grid_hotkey"), str):
         cfg["grid_hotkey"] = ""
     cfg["grid_hotkey"] = cfg["grid_hotkey"].strip()[:40]

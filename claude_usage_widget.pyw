@@ -131,16 +131,22 @@ def _grad_color(v, lo, hi):
     return stops[-1][1] + (255,)
 
 
-def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
+def render_widget_face(D, pct5, pct7, view, status_col, pinned, lo, hi):
     """Return (PIL RGBA image DxD, regions). regions: control hit-boxes in
-    final pixel coords for click dispatch."""
+    final pixel coords for click dispatch. The rings always show the 5-hour
+    (outer) and 7-day (inner) windows; `view` decides the CENTER content —
+    {"pct": big value, "mid": ("clock", "1h 37m") | ("text", "Fable"),
+    "bottom": ("7D" | "5H", pct)} — so a right-click can cycle the face
+    through 5h / Fable / 7d without touching the rings."""
     from PIL import Image, ImageDraw
     S = 4
     big = D * S
     im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     cx = big / 2
-    col = _grad_color(pct5, lo, hi) if pct5 is not None else _rgba(FG_DIM)
+    center = view.get("pct")
+    col = _grad_color(center, lo, hi) if center is not None else _rgba(FG_DIM)
+    col5 = _grad_color(pct5, lo, hi) if pct5 is not None else _rgba(FG_DIM)
     face = _rgba(BG_CARD)
     face_dk = _rgba(BG)
     track = _rgba(BAR)
@@ -158,7 +164,7 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     d.arc([cx - rr, cx - rr, cx + rr, cx + rr], 0, 360, fill=track, width=w)
     if pct5:
         d.arc([cx - rr, cx - rr, cx + rr, cx + rr], -90,
-              -90 + 360 * min(pct5, 100) / 100, fill=col, width=w)
+              -90 + 360 * min(pct5, 100) / 100, fill=col5, width=w)
     # inner ring: the 7-DAY fill (outer ring stays the 5-hour window), same
     # threshold-driven gradient as the rest of the gauge
     col7 = _grad_color(pct7, lo, hi) if pct7 is not None else dim
@@ -197,7 +203,7 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     # three values, shifted down to breathe now that the controls moved up
     cy_big, cy_time, cy_7d = big * 0.465, big * 0.63, big * 0.755
     # big primary + unit (vertically centered on cy_big)
-    s = f"{int(round(pct5))}" if pct5 is not None else "—"
+    s = f"{int(round(center))}" if center is not None else "—"
     bbn = d.textbbox((0, 0), s, font=NUM)
     nw, nh = bbn[2] - bbn[0], bbn[3] - bbn[1]
     bbp = d.textbbox((0, 0), "%", font=PCT)
@@ -206,27 +212,34 @@ def render_widget_face(D, pct5, left, pct7, status_col, pinned, lo, hi):
     x0 = cx - (nw + gap + pw) / 2
     ntop = cy_big - nh / 2
     d.text((x0 - bbn[0], ntop - bbn[1]), s, font=NUM, fill=col)
-    if pct5 is not None:
+    if center is not None:
         d.text((x0 + nw + gap - bbp[0], ntop + nh - (bbp[3] - bbp[1]) - bbp[1]),
                "%", font=PCT, fill=col)
-    # time-left (vector clock + text), centered on cy_time
-    txt = left or ""
+    # middle line, centered on cy_time: clock + time-left, or a plain label
+    kind, txt = view.get("mid") or ("text", "")
     bbt = d.textbbox((0, 0), txt, font=SEMI)
     tw, th = bbt[2] - bbt[0], bbt[3] - bbt[1]
-    cr = big * 0.028
-    start = cx - (tw + cr * 2 + big * 0.018) / 2
-    lw = max(1, int(S * 0.9))
-    ccx, ccy = start + cr, cy_time
-    d.ellipse([ccx - cr, ccy - cr, ccx + cr, ccy + cr], outline=dim, width=lw)
-    d.line([ccx, ccy, ccx, ccy - cr * 0.55], fill=dim, width=lw)
-    d.line([ccx, ccy, ccx + cr * 0.5, ccy], fill=dim, width=lw)
-    d.text((start + cr * 2 + big * 0.018 - bbt[0], cy_time - th / 2 - bbt[1]),
-           txt, font=SEMI, fill=dim)
-    # 7-day pct label, same color as the inner ring
-    s7 = f"7D  {int(round(pct7))}%" if pct7 is not None else "7D  —"
+    if kind == "clock":
+        cr = big * 0.028
+        start = cx - (tw + cr * 2 + big * 0.018) / 2
+        lw = max(1, int(S * 0.9))
+        ccx, ccy = start + cr, cy_time
+        d.ellipse([ccx - cr, ccy - cr, ccx + cr, ccy + cr], outline=dim,
+                  width=lw)
+        d.line([ccx, ccy, ccx, ccy - cr * 0.55], fill=dim, width=lw)
+        d.line([ccx, ccy, ccx + cr * 0.5, ccy], fill=dim, width=lw)
+        d.text((start + cr * 2 + big * 0.018 - bbt[0],
+                cy_time - th / 2 - bbt[1]), txt, font=SEMI, fill=dim)
+    else:
+        d.text((cx - tw / 2 - bbt[0], cy_time - th / 2 - bbt[1]),
+               txt, font=SEMI, fill=dim)
+    # bottom label: the complementary window, in its own gradient color
+    bl, bp = view.get("bottom") or ("7D", None)
+    colb = _grad_color(bp, lo, hi) if bp is not None else dim
+    s7 = f"{bl}  {int(round(bp))}%" if bp is not None else f"{bl}  —"
     bb7 = d.textbbox((0, 0), s7, font=SM)
     d.text((cx - (bb7[2] - bb7[0]) / 2, cy_7d - (bb7[3] - bb7[1]) / 2 - bb7[1]),
-           s7, font=SM, fill=col7)
+           s7, font=SM, fill=colb)
     out = im.resize((D, D), Image.LANCZOS)
     regions = {"pin": (D * 0.5 - 0.20 * D, D * 0.285, D * 0.07),
                "close": (D * 0.5 + 0.20 * D, D * 0.285, D * 0.07),
@@ -261,7 +274,8 @@ def run_ui():
     # mini-widget shared state (see the controller further down)
     mini = {"win": None, "shown": False, "status_hex": None,
             "scale": float(cfg.get("widget_scale", 1.0) or 1.0),
-            "pct5": None, "left": "", "pct7": None, "regions": {}, "drag": None}
+            "pct5": None, "pct7": None, "view_data": None,
+            "regions": {}, "drag": None}
     last_stats = {"st": None}   # most recent compute_stats(), for the widget
     root = tk.Tk()
     root.title("Claude Usage")
@@ -737,7 +751,11 @@ def run_ui():
         # memo: the refresh and the status poll both call this even when
         # nothing changed — skip the supersampled PIL render + blit unless
         # some input differs (mini_show resets the key to force a paint)
-        key = (D, mini["pct5"], mini["left"], mini["pct7"], sh,
+        vd = mini.get("view_data") or {"pct": mini["pct5"],
+                                       "mid": ("clock", "—"),
+                                       "bottom": ("7D", mini["pct7"])}
+        key = (D, mini["pct5"], mini["pct7"], vd.get("pct"), vd.get("mid"),
+               vd.get("bottom"), sh,
                cfg.get("widget_pinned", True), cfg.get("widget_lo"),
                cfg.get("widget_hi"), cfg.get("theme"), cfg.get("opacity"))
         if key == mini.get("last_key"):
@@ -750,7 +768,7 @@ def run_ui():
                 sc = None
         try:        # a PIL/render failure must never kill the caller's loop
             img, regions = render_widget_face(
-                D, mini["pct5"], mini["left"], mini["pct7"], sc,
+                D, mini["pct5"], mini["pct7"], vd, sc,
                 cfg.get("widget_pinned", True),
                 int(cfg.get("widget_lo", 60)), int(cfg.get("widget_hi", 85)))
         except Exception:
@@ -766,11 +784,43 @@ def run_ui():
     def mini_update(st):
         b = st.get("block") or {}
         wk = st.get("week") or {}
-        mini["pct5"] = b.get("pct")
+        mini["pct5"], mini["pct7"] = b.get("pct"), wk.get("pct")
         ml = b.get("mins_left")
-        mini["left"] = fmt_time_left(ml) if ml is not None else "—"
-        mini["pct7"] = wk.get("pct")
+        wk_mins = None
+        if wk.get("reset_at"):
+            wk_mins = max(0, (wk["reset_at"] - datetime.now().astimezone())
+                          .total_seconds() / 60)
+        fable = wk.get("fable_pct")
+        if fable is None and wk.get("fable_local_tok"):
+            fable = wk.get("fable_local_share")     # transcript estimate
+        v = cfg.get("gauge_view", "5h")
+        if v == "fable":
+            mini["view_data"] = {"pct": fable, "mid": ("text", "Fable"),
+                                 "bottom": ("7D", mini["pct7"])}
+        elif v == "7d":
+            mini["view_data"] = {"pct": mini["pct7"],
+                                 "mid": ("clock", fmt_time_left(wk_mins)
+                                         if wk_mins is not None else "—"),
+                                 "bottom": ("5H", mini["pct5"])}
+        else:
+            mini["view_data"] = {"pct": mini["pct5"],
+                                 "mid": ("clock", fmt_time_left(ml)
+                                         if ml is not None else "—"),
+                                 "bottom": ("7D", mini["pct7"])}
         if mini["shown"]:
+            mini_render()
+
+    def mini_cycle_view():
+        """Right-click on the gauge: cycle what the center shows —
+        5-hour -> Fable (weekly bucket) -> 7-day -> back. Persisted."""
+        order = ("5h", "fable", "7d")
+        cur = cfg.get("gauge_view", "5h")
+        cfg["gauge_view"] = order[(order.index(cur) + 1) % 3] \
+            if cur in order else "5h"
+        save_config(cfg)
+        if last_stats["st"]:
+            mini_update(last_stats["st"])
+        else:
             mini_render()
 
     def mini_persist_pos():
@@ -880,6 +930,9 @@ def run_ui():
             w.bind("<Double-Button-1>",
                    lambda e: show_window() if mini_hit(e) is None else None)
             w.bind("<Button-2>", lambda e: hide_to_tray())
+            # right-click (not on pin/close/chip): cycle 5h -> Fable -> 7d
+            w.bind("<Button-3>", lambda e: mini_cycle_view()
+                   if mini_hit(e) is None else None)
             w.bind("<MouseWheel>", mini_on_wheel)
             w.bind("<Escape>", lambda e: mini_hide())
         mini["shown"] = True
