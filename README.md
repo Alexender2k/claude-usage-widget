@@ -142,9 +142,10 @@ page). It is its own window, so closing it leaves the main widget running.
 - **Double-click** brings the main window to the front;
   **middle-click** tucks the main window away into the tray.
 - **Right-click** cycles what the CENTER shows: **5-hour %** (clock +
-  time to reset) → **Fable** weekly % (labeled "Fable") → **7-day %**
-  (clock + time to the weekly reset, with "5H n%" underneath) → back.
-  The two rings always stay 5-hour (outer) / 7-day (inner); persisted.
+  time to reset, "7D n%" underneath) → **Fable** weekly % (the 5-hour
+  clock stays in the middle, "Fable" underneath) → **7-day %** (clock +
+  time to the weekly reset, "5H n%" underneath) → back. The two rings
+  always stay 5-hour (outer) / 7-day (inner); persisted.
 - **Ctrl + mouse-wheel** resizes it (0.7×–1.4×, persisted).
 - The **pin** (upper-left, under the chip) toggles always-on-top (its color
   reflects the state); the **×** (upper-right, or **Esc** after clicking the

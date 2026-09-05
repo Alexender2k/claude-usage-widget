@@ -135,9 +135,9 @@ def render_widget_face(D, pct5, pct7, view, status_col, pinned, lo, hi):
     """Return (PIL RGBA image DxD, regions). regions: control hit-boxes in
     final pixel coords for click dispatch. The rings always show the 5-hour
     (outer) and 7-day (inner) windows; `view` decides the CENTER content —
-    {"pct": big value, "mid": ("clock", "1h 37m") | ("text", "Fable"),
-    "bottom": ("7D" | "5H", pct)} — so a right-click can cycle the face
-    through 5h / Fable / 7d without touching the rings."""
+    {"pct": big value, "mid": ("clock", "1h 37m") | ("text", label),
+    "bottom": (prebuilt text, pct-for-color | None)} — so a right-click can
+    cycle the face through 5h / Fable / 7d without touching the rings."""
     from PIL import Image, ImageDraw
     S = 4
     big = D * S
@@ -233,10 +233,9 @@ def render_widget_face(D, pct5, pct7, view, status_col, pinned, lo, hi):
     else:
         d.text((cx - tw / 2 - bbt[0], cy_time - th / 2 - bbt[1]),
                txt, font=SEMI, fill=dim)
-    # bottom label: the complementary window, in its own gradient color
-    bl, bp = view.get("bottom") or ("7D", None)
+    # bottom line: prebuilt text, colored by its own value when it has one
+    s7, bp = view.get("bottom") or ("", None)
     colb = _grad_color(bp, lo, hi) if bp is not None else dim
-    s7 = f"{bl}  {int(round(bp))}%" if bp is not None else f"{bl}  —"
     bb7 = d.textbbox((0, 0), s7, font=SM)
     d.text((cx - (bb7[2] - bb7[0]) / 2, cy_7d - (bb7[3] - bb7[1]) / 2 - bb7[1]),
            s7, font=SM, fill=colb)
@@ -753,7 +752,7 @@ def run_ui():
         # some input differs (mini_show resets the key to force a paint)
         vd = mini.get("view_data") or {"pct": mini["pct5"],
                                        "mid": ("clock", "—"),
-                                       "bottom": ("7D", mini["pct7"])}
+                                       "bottom": ("7D  —", None)}
         key = (D, mini["pct5"], mini["pct7"], vd.get("pct"), vd.get("mid"),
                vd.get("bottom"), sh,
                cfg.get("widget_pinned", True), cfg.get("widget_lo"),
@@ -793,20 +792,23 @@ def run_ui():
         fable = wk.get("fable_pct")
         if fable is None and wk.get("fable_local_tok"):
             fable = wk.get("fable_local_share")     # transcript estimate
+        def lbl(name, p):
+            return (f"{name}  {int(round(p))}%" if p is not None
+                    else f"{name}  —", p)
+        left5 = ("clock", fmt_time_left(ml) if ml is not None else "—")
         v = cfg.get("gauge_view", "5h")
         if v == "fable":
-            mini["view_data"] = {"pct": fable, "mid": ("text", "Fable"),
-                                 "bottom": ("7D", mini["pct7"])}
+            # Fable %, the 5-hour clock kept in the middle, "Fable" below
+            mini["view_data"] = {"pct": fable, "mid": left5,
+                                 "bottom": ("Fable", fable)}
         elif v == "7d":
             mini["view_data"] = {"pct": mini["pct7"],
                                  "mid": ("clock", fmt_time_left(wk_mins)
                                          if wk_mins is not None else "—"),
-                                 "bottom": ("5H", mini["pct5"])}
+                                 "bottom": lbl("5H", mini["pct5"])}
         else:
-            mini["view_data"] = {"pct": mini["pct5"],
-                                 "mid": ("clock", fmt_time_left(ml)
-                                         if ml is not None else "—"),
-                                 "bottom": ("7D", mini["pct7"])}
+            mini["view_data"] = {"pct": mini["pct5"], "mid": left5,
+                                 "bottom": lbl("7D", mini["pct7"])}
         if mini["shown"]:
             mini_render()
 
